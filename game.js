@@ -49,9 +49,25 @@ const pyrometerScan = document.querySelector("#pyrometer-scan");
 const pyrometerReading = document.querySelector("#pyrometer-reading");
 const pyrometerStatus = document.querySelector("#pyrometer-status");
 const filamentIndicators = [...document.querySelectorAll(".filament")];
+const filamentControls = filamentIndicators.map((filament) => filament.querySelector(".filament-control"));
+const filamentColorNames = filamentIndicators.map((filament) => filament.querySelector(".filament-color-name"));
+const targetColorName = document.querySelector("#target-color-name");
+const targetColorSwatch = document.querySelector("#target-color-swatch");
+const newColorTargetButton = document.querySelector("#new-color-target");
+const colorMatchStatus = document.querySelector("#color-match-status");
+const filamentColors = [
+  { name: "EMBER", color: "#ff744f", glow: "rgba(255, 116, 79, 0.6)" },
+  { name: "GOLD", color: "#ffc05c", glow: "rgba(255, 192, 92, 0.6)" },
+  { name: "SULFUR", color: "#e5e66c", glow: "rgba(229, 230, 108, 0.55)" },
+  { name: "FUME", color: "#75d7b4", glow: "rgba(117, 215, 180, 0.55)" },
+  { name: "GLASS", color: "#69c8f2", glow: "rgba(105, 200, 242, 0.58)" },
+  { name: "VOID", color: "#bd91ef", glow: "rgba(189, 145, 239, 0.58)" },
+];
+const filamentColorIndexes = [0, 1, 2, 3];
 let currentInteraction = null;
 let messageTimeout;
 let pyrometerPowered = true;
+let targetColorIndex = Math.floor(Math.random() * filamentColors.length);
 
 const sparks = Array.from({ length: 34 }, (_, index) => ({
   x: (index * 173 + 47) % canvas.width,
@@ -97,6 +113,11 @@ pyrometerToggle.addEventListener("click", togglePyrometer);
 pyrometerClose.addEventListener("click", () => setPyrometerOpen(false));
 pyrometerPower.addEventListener("click", togglePyrometerPower);
 pyrometerScan.addEventListener("click", scanBasaltCrust);
+newColorTargetButton.addEventListener("click", startNewColorMatch);
+filamentControls.forEach((control, index) => {
+  control.addEventListener("click", () => cycleFilamentColor(index));
+});
+renderColorMatch();
 
 function update(deltaTime) {
   let dx = 0;
@@ -250,12 +271,67 @@ function togglePyrometerPower() {
   pyrometerPowerState.textContent = pyrometerPowered ? "ON" : "OFF";
   pyrometerPower.setAttribute("aria-pressed", String(pyrometerPowered));
   pyrometerScan.disabled = !pyrometerPowered;
+  newColorTargetButton.disabled = !pyrometerPowered;
+  filamentControls.forEach((control) => {
+    control.disabled = !pyrometerPowered;
+  });
   pyrometerReading.textContent = "---";
   pyrometerStatus.textContent = pyrometerPowered ? "READY · PRESS SCAN" : "INSTRUMENT POWERED DOWN";
   filamentIndicators.forEach((filament) => {
     filament.dataset.lit = "false";
-    filament.setAttribute("aria-label", `Filament ${filament.dataset.level} inactive`);
   });
+}
+
+function cycleFilamentColor(index) {
+  if (!pyrometerPowered || pyrometerPanel.dataset.match === "true") return;
+  filamentColorIndexes[index] = (filamentColorIndexes[index] + 1) % filamentColors.length;
+  renderColorMatch();
+}
+
+function startNewColorMatch() {
+  if (!pyrometerPowered) return;
+
+  const previousTarget = targetColorIndex;
+  while (targetColorIndex === previousTarget) {
+    targetColorIndex = Math.floor(Math.random() * filamentColors.length);
+  }
+
+  filamentColorIndexes.forEach((_, index) => {
+    filamentColorIndexes[index] = (targetColorIndex + index + 1) % filamentColors.length;
+  });
+  pyrometerPanel.dataset.match = "false";
+  renderColorMatch();
+}
+
+function renderColorMatch() {
+  const target = filamentColors[targetColorIndex];
+  const matched = filamentColorIndexes.every((colorIndex) => colorIndex === targetColorIndex);
+  targetColorName.textContent = target.name;
+  targetColorSwatch.style.setProperty("--target-color", target.color);
+  targetColorSwatch.style.setProperty("--target-glow", target.glow);
+  targetColorSwatch.setAttribute("aria-label", `Target color: ${target.name.toLowerCase()}`);
+  pyrometerPanel.dataset.match = String(matched);
+
+  filamentIndicators.forEach((filament, index) => {
+    const colorIndex = filamentColorIndexes[index];
+    const color = filamentColors[colorIndex];
+    const control = filamentControls[index];
+    control.disabled = !pyrometerPowered || matched;
+    control.style.setProperty("--filament-color", color.color);
+    control.style.setProperty("--filament-glow", color.glow);
+    control.setAttribute(
+      "aria-label",
+      `Filament ${filament.dataset.level}, ${color.name.toLowerCase()}${matched ? ", matched" : ""}`,
+    );
+    filamentColorNames[index].textContent = color.name;
+  });
+
+  if (matched) {
+    colorMatchStatus.textContent = "MATCH CONFIRMED · CRUST PATTERN STABLE";
+  } else {
+    const correctCount = filamentColorIndexes.filter((colorIndex) => colorIndex === targetColorIndex).length;
+    colorMatchStatus.textContent = `${correctCount} / 4 FILAMENTS MATCHING`;
+  }
 }
 
 function scanBasaltCrust() {
@@ -291,10 +367,6 @@ function scanBasaltCrust() {
   filamentIndicators.forEach((filament, index) => {
     const active = roundedTemperature >= thresholds[index];
     filament.dataset.lit = String(active);
-    filament.setAttribute(
-      "aria-label",
-      `Filament ${filament.dataset.level} ${active ? "active" : "inactive"}`,
-    );
   });
 }
 

@@ -109,24 +109,49 @@
             <span class="temperature-value"><strong id="pyrometer-reading">---</strong><span>°C</span></span>
           </div>
 
-          <ol class="filament-array" aria-label="Four heat filament indicators">
-            <li class="filament" data-level="1" aria-label="Filament I inactive">
-              <span class="filament-glass"></span>
-              <span class="filament-name">I</span>
+          <div class="target-color-card">
+            <span class="target-color-copy">
+              <span class="instrument-kicker">MATCH THE SAMPLE</span>
+              <strong id="target-color-name">EMBER</strong>
+            </span>
+            <span class="target-color-swatch" id="target-color-swatch" aria-label="Target color: ember"></span>
+            <button class="new-target-button" id="new-color-target" type="button">NEW</button>
+          </div>
+
+          <ol class="filament-array" aria-label="Choose a color for each of the four filaments">
+            <li class="filament" data-level="1" aria-label="Filament I">
+              <button class="filament-control" type="button" aria-label="Filament I color">
+                <span class="filament-glass"></span>
+                <span class="filament-name">I</span>
+                <span class="filament-color-name">EMBER</span>
+              </button>
             </li>
-            <li class="filament" data-level="2" aria-label="Filament II inactive">
-              <span class="filament-glass"></span>
-              <span class="filament-name">II</span>
+            <li class="filament" data-level="2" aria-label="Filament II">
+              <button class="filament-control" type="button" aria-label="Filament II color">
+                <span class="filament-glass"></span>
+                <span class="filament-name">II</span>
+                <span class="filament-color-name">CINDER</span>
+              </button>
             </li>
-            <li class="filament" data-level="3" aria-label="Filament III inactive">
-              <span class="filament-glass"></span>
-              <span class="filament-name">III</span>
+            <li class="filament" data-level="3" aria-label="Filament III">
+              <button class="filament-control" type="button" aria-label="Filament III color">
+                <span class="filament-glass"></span>
+                <span class="filament-name">III</span>
+                <span class="filament-color-name">GAS</span>
+              </button>
             </li>
-            <li class="filament" data-level="4" aria-label="Filament IV inactive">
-              <span class="filament-glass"></span>
-              <span class="filament-name">IV</span>
+            <li class="filament" data-level="4" aria-label="Filament IV">
+              <button class="filament-control" type="button" aria-label="Filament IV color">
+                <span class="filament-glass"></span>
+                <span class="filament-name">IV</span>
+                <span class="filament-color-name">MAGMA</span>
+              </button>
             </li>
           </ol>
+          <p class="filament-instructions">Select a filament to cycle its color. Match all four.</p>
+          <p class="color-match-status" id="color-match-status" role="status" aria-live="polite">
+            ALIGN ALL FILAMENTS WITH THE SAMPLE
+          </p>
 
           <div class="pyrometer-actions">
             <button

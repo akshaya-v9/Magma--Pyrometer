@@ -351,6 +351,58 @@ canvas {
   padding: 11px 2px 8px;
 }
 
+.target-color-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 43px;
+  margin-bottom: 7px;
+  padding: 6px 8px;
+  border: 1px solid rgb(132 101 76 / 23%);
+  background: rgb(7 8 10 / 48%);
+}
+
+.target-color-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.target-color-copy strong {
+  color: #e8d8c8;
+  font-family: "DM Mono", monospace;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.target-color-swatch {
+  width: 25px;
+  height: 25px;
+  border: 1px solid rgb(255 235 198 / 48%);
+  border-radius: 50%;
+  background: var(--target-color, #ffae57);
+  box-shadow: 0 0 13px var(--target-glow, rgb(255 174 87 / 60%));
+}
+
+.new-target-button {
+  padding: 5px 7px;
+  border: 1px solid #594333;
+  border-radius: 2px;
+  background: #211a17;
+  color: #c7b29b;
+  cursor: pointer;
+  font-family: "DM Mono", monospace;
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+}
+
+.new-target-button:hover {
+  border-color: #b2794d;
+  color: #f2c38a;
+}
+
 .temperature-value {
   display: inline-flex;
   align-items: baseline;
@@ -385,10 +437,34 @@ canvas {
 .filament {
   min-height: 40px;
   display: flex;
+  min-width: 0;
+}
+
+.filament-control {
+  width: 100%;
+  display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 4px;
+  padding: 3px 1px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.filament-control:hover:not(:disabled),
+.filament-control:focus-visible {
+  border-color: rgb(222 164 112 / 44%);
+  outline: none;
+  background: rgb(208 131 74 / 8%);
+}
+
+.filament-control:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
 }
 
 .filament-glass {
@@ -404,25 +480,20 @@ canvas {
 
 .filament-glass::after {
   position: absolute;
-  right: 3px;
-  bottom: 3px;
-  left: 3px;
-  height: 3px;
+  right: 2px;
+  bottom: 2px;
+  left: 2px;
+  height: 14px;
   border-radius: 3px;
-  background: #4c3224;
+  background: var(--filament-color, #ffae57);
+  box-shadow: 0 0 8px var(--filament-glow, rgb(255 174 87 / 55%));
   content: "";
-  transition: height 180ms ease, background 180ms ease, box-shadow 180ms ease;
+  transition: background 180ms ease, box-shadow 180ms ease, filter 180ms ease;
 }
 
 .filament[data-lit="true"] .filament-glass {
-  border-color: #d98b4d;
-  box-shadow: 0 0 12px rgb(237 125 55 / 48%), inset 0 0 7px #f5a14f;
-}
-
-.filament[data-lit="true"] .filament-glass::after {
-  height: 14px;
-  background: linear-gradient(#ffe49b, #ffae57 44%, #df572f);
-  box-shadow: 0 0 10px #ff8a40;
+  border-color: var(--filament-color, #d98b4d);
+  box-shadow: 0 0 12px var(--filament-glow, rgb(237 125 55 / 48%)), inset 0 0 7px var(--filament-color, #f5a14f);
 }
 
 .filament-name {
@@ -432,8 +503,59 @@ canvas {
   letter-spacing: 0.09em;
 }
 
+.filament-color-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: #b5a18e;
+  font-family: "DM Mono", monospace;
+  font-size: 0.39rem;
+  letter-spacing: 0.035em;
+  text-overflow: ellipsis;
+}
+
 .filament[data-lit="true"] .filament-name {
-  color: #e6ad72;
+  color: #f0c58f;
+}
+
+.filament-instructions {
+  margin: 7px 0 0;
+  color: #988573;
+  font-size: 0.57rem;
+  text-align: center;
+}
+
+.color-match-status {
+  min-height: 25px;
+  margin: 7px 0 0;
+  color: #c99a6b;
+  font-family: "DM Mono", monospace;
+  font-size: 0.49rem;
+  letter-spacing: 0.075em;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.pyrometer-panel[data-match="true"] .color-match-status {
+  color: #9ed09c;
+  text-shadow: 0 0 9px rgb(123 216 135 / 35%);
+}
+
+.pyrometer-panel[data-match="true"] .target-color-swatch {
+  box-shadow: 0 0 19px var(--target-glow, rgb(255 174 87 / 75%));
+}
+
+.pyrometer-panel[data-match="true"] .filament-array {
+  border-color: rgb(134 187 126 / 42%);
+  box-shadow: inset 0 0 20px rgb(92 153 85 / 9%);
+}
+
+.pyrometer-panel[data-match="true"] .filament-glass {
+  border-color: var(--filament-color);
+  box-shadow: 0 0 11px var(--filament-glow), inset 0 0 7px var(--filament-color);
+}
+
+.pyrometer-panel[data-match="true"] .filament-color-name {
+  color: #b7d3a6;
 }
 
 .pyrometer-actions {
