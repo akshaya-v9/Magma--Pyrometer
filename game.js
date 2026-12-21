@@ -2,6 +2,16 @@ const canvas = document.querySelector("#game");
 const context = canvas.getContext("2d");
 
 const keys = new Set();
+const movementKeys = new Set([
+  "w",
+  "a",
+  "s",
+  "d",
+  "arrowup",
+  "arrowdown",
+  "arrowleft",
+  "arrowright",
+]);
 const player = {
   x: 170,
   y: 390,
@@ -27,14 +37,17 @@ const grain = Array.from({ length: 110 }, (_, index) => ({
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
-    event.preventDefault();
-  }
+  if (!movementKeys.has(key)) return;
+  event.preventDefault();
   keys.add(key);
 });
 
 window.addEventListener("keyup", (event) => {
   keys.delete(event.key.toLowerCase());
+});
+
+window.addEventListener("blur", () => {
+  keys.clear();
 });
 
 function update(deltaTime) {
