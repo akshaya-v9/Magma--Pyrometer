@@ -12,6 +12,20 @@ const movementKeys = new Set([
   "arrowleft",
   "arrowright",
 ]);
+const playerRadius = 11;
+const relics = [
+  { x: 326, y: 390, scale: 0.8, collected: false },
+  { x: 729, y: 386, scale: 0.58, collected: false },
+  { x: 650, y: 386, scale: 0.62, collected: false },
+];
+const mineCart = { x: 518, y: 380, radius: 25, inspected: false };
+const gate = { x: 780, y: 384, open: false };
+const rockColliders = [
+  { x: 107, y: 379, radius: 21 },
+  { x: 376, y: 381, radius: 16 },
+  { x: 584, y: 378, radius: 23 },
+  { x: 887, y: 382, radius: 21 },
+];
 const player = {
   x: 170,
   y: 390,
@@ -21,6 +35,13 @@ const player = {
   moving: false,
   walkTime: 0,
 };
+const relicCountLabel = document.querySelector("#relic-count");
+const objectiveLabel = document.querySelector("#objective-text");
+const interactionPrompt = document.querySelector("#interaction-prompt");
+const interactionLabel = document.querySelector("#interaction-label");
+const gameMessage = document.querySelector("#game-message");
+let currentInteraction = null;
+let messageTimeout;
 
 const sparks = Array.from({ length: 34 }, (_, index) => ({
   x: (index * 173 + 47) % canvas.width,
@@ -37,6 +58,12 @@ const grain = Array.from({ length: 110 }, (_, index) => ({
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  if (key === "e") {
+    event.preventDefault();
+    if (!event.repeat) interactWithObject();
+    return;
+  }
+
   if (!movementKeys.has(key)) return;
   event.preventDefault();
   keys.add(key);
@@ -64,15 +91,125 @@ function update(deltaTime) {
     if (dx !== 0) player.direction = Math.sign(dx);
   }
 
-  player.moving = dx !== 0 || dy !== 0;
-  if (player.moving) player.walkTime += deltaTime * 10;
-
   const length = Math.hypot(dx, dy) || 1;
-  player.x += (dx / length) * player.speed * deltaTime;
-  player.y += (dy / length) * player.speed * deltaTime;
+  const previousX = player.x;
+  const previousY = player.y;
+  const nextX = Math.max(54, Math.min(canvas.width - 54, player.x + (dx / length) * player.speed * deltaTime));
+  if (!isPositionBlocked(nextX, player.y)) player.x = nextX;
 
-  player.x = Math.max(54, Math.min(canvas.width - 54, player.x));
-  player.y = Math.max(270, Math.min(414, player.y));
+  const nextY = Math.max(270, Math.min(414, player.y + (dy / length) * player.speed * deltaTime));
+  if (!isPositionBlocked(player.x, nextY)) player.y = nextY;
+
+  player.moving = player.x !== previousX || player.y !== previousY;
+  if (player.moving) player.walkTime += deltaTime * 10;
+  updateInteractionTarget();
+}
+
+function isPositionBlocked(x, y) {
+  const circleBlocked = (object) =>
+    Math.hypot(x - object.x, y - object.y) < playerRadius + object.radius;
+
+  if (rockColliders.some(circleBlocked)) return true;
+  if (circleBlocked(mineCart)) return true;
+  if (relics.some((relic) => !relic.collected && circleBlocked({ ...relic, radius: 11 }))) {
+    return true;
+  }
+
+  return (
+    !gate.open &&
+    x + playerRadius > 744 &&
+    x - playerRadius < 816 &&
+    y + playerRadius > 270 &&
+    y - playerRadius < 375
+  );
+}
+
+function updateInteractionTarget() {
+  const targets = relics
+    .map((relic, index) => ({
+      kind: "relic",
+      object: relic,
+      key: `relic-${index}`,
+      label: "Collect the glowing relic",
+    }))
+    .filter((target) => !target.object.collected);
+
+  if (!mineCart.inspected) {
+    targets.push({
+      kind: "cart",
+      object: mineCart,
+      key: "mine-cart",
+      label: "Inspect the abandoned mine cart",
+    });
+  }
+
+  targets.push({
+    kind: "gate",
+    object: gate,
+    key: "obsidian-gate",
+    label: gate.open
+      ? "Enter the obsidian gate"
+      : relics.every((relic) => relic.collected)
+        ? "Open the obsidian gate"
+        : "Inspect the sealed obsidian gate",
+  });
+
+  let nearest = null;
+  let nearestDistance = 64;
+
+  targets.forEach((target) => {
+    const distance = Math.hypot(player.x - target.object.x, player.y - target.object.y);
+    if (distance <= nearestDistance) {
+      nearest = target;
+      nearestDistance = distance;
+    }
+  });
+
+  currentInteraction = nearest;
+  interactionPrompt.hidden = !nearest;
+  if (nearest) interactionLabel.textContent = nearest.label;
+
+  const count = relics.filter((relic) => relic.collected).length;
+  relicCountLabel.textContent = String(count);
+  objectiveLabel.textContent = gate.open
+    ? "Descend through the open gate"
+    : count === relics.length
+      ? "Return to the obsidian gate"
+      : "Find the obsidian gate";
+}
+
+function interactWithObject() {
+  if (!currentInteraction) return;
+
+  if (currentInteraction.kind === "relic") {
+    currentInteraction.object.collected = true;
+    const count = relics.filter((relic) => relic.collected).length;
+    showGameMessage(`Relic recovered — ${count} of ${relics.length}.`);
+  } else if (currentInteraction.kind === "cart") {
+    mineCart.inspected = true;
+    showGameMessage("The mine cart is still warm. Something was here recently.");
+  } else if (currentInteraction.kind === "gate") {
+    const count = relics.filter((relic) => relic.collected).length;
+    if (gate.open) {
+      showGameMessage("The passage descends into the darkness.");
+    } else if (count < relics.length) {
+      showGameMessage(`The gate is sealed. Find all ${relics.length} relics.`);
+    } else {
+      gate.open = true;
+      showGameMessage("The obsidian gate groans open.");
+    }
+  }
+
+  updateInteractionTarget();
+}
+
+function showGameMessage(message) {
+  gameMessage.textContent = message;
+  gameMessage.hidden = false;
+  window.clearTimeout(messageTimeout);
+  messageTimeout = window.setTimeout(() => {
+    gameMessage.hidden = true;
+  }, 2800);
 }
 
 function drawCave(time) {
@@ -213,7 +350,7 @@ function drawBackWall() {
   context.ellipse(715, 338, 187, 94, 0, 0, Math.PI * 2);
   context.fill();
 
-  context.fillStyle = "#170f10";
+  context.fillStyle = gate.open ? "#24120f" : "#170f10";
   context.beginPath();
   context.moveTo(745, 374);
   context.lineTo(752, 297);
@@ -224,7 +361,18 @@ function drawBackWall() {
   context.fill();
   context.fillRect(776, 320, 9, 54);
 
-  context.strokeStyle = "rgba(228, 123, 72, 0.3)";
+  if (gate.open) {
+    const portal = context.createLinearGradient(0, 294, 0, 376);
+    portal.addColorStop(0, "rgba(242, 138, 72, 0.03)");
+    portal.addColorStop(0.7, "rgba(241, 101, 48, 0.35)");
+    portal.addColorStop(1, "rgba(255, 190, 103, 0.68)");
+    context.fillStyle = portal;
+    context.fillRect(762, 300, 35, 74);
+  }
+
+  context.strokeStyle = gate.open
+    ? "rgba(255, 164, 91, 0.78)"
+    : "rgba(228, 123, 72, 0.3)";
   context.lineWidth = 2;
   context.beginPath();
   context.moveTo(752, 374);
@@ -598,8 +746,11 @@ function drawPathFissures(time) {
 }
 
 function drawCaveProps(time) {
-  drawCrystalCluster(326, 390, 0.8, time);
-  drawCrystalCluster(729, 386, 0.58, time + 900);
+  relics.forEach((relic, index) => {
+    if (!relic.collected) {
+      drawCrystalCluster(relic.x, relic.y, relic.scale, time + index * 900);
+    }
+  });
   drawAbandonedMineCart();
 }
 

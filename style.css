@@ -185,6 +185,54 @@ canvas {
   align-items: flex-end;
 }
 
+.interaction-prompt,
+.game-message {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid rgb(226 175 132 / 26%);
+  background: rgb(17 13 12 / 90%);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 35%);
+  backdrop-filter: blur(7px);
+}
+
+.interaction-prompt {
+  bottom: 72px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border-radius: 3px;
+  color: #e8d9c8;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.interaction-prompt kbd {
+  border-color: #98613e;
+  background: #352219;
+  color: #f0bf7a;
+}
+
+.game-message {
+  top: 50%;
+  max-width: min(80%, 420px);
+  margin: 0;
+  padding: 12px 17px;
+  border-color: rgb(226 137 82 / 35%);
+  border-radius: 3px;
+  color: #f0e2d2;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+[hidden] {
+  display: none !important;
+}
+
 .objective-card,
 .lantern-card,
 .location-card,
@@ -309,6 +357,10 @@ canvas {
 
 .relic-card strong span {
   color: #98877a;
+}
+
+#relic-count {
+  color: #eee0d1;
 }
 
 .game-footer {
