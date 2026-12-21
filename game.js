@@ -37,6 +37,7 @@ const kilnTargets = [
     integrity: 100,
     ventOpen: false,
     inspected: false,
+    scanned: false,
     stableTime: 0,
     stabilized: false,
     safetyTrip: false,
@@ -54,6 +55,7 @@ const kilnTargets = [
     integrity: 100,
     ventOpen: false,
     inspected: false,
+    scanned: false,
     stableTime: 0,
     stabilized: false,
     safetyTrip: false,
@@ -106,6 +108,7 @@ const filamentIndicators = [...document.querySelectorAll(".filament")];
 const filamentControls = filamentIndicators.map((filament) => filament.querySelector(".filament-control"));
 const filamentColorNames = filamentIndicators.map((filament) => filament.querySelector(".filament-color-name"));
 const alignmentTargets = [...document.querySelectorAll(".alignment-target")];
+const filamentPuzzleModule = document.querySelector("#filament-puzzle-module");
 const targetColorName = document.querySelector("#target-color-name");
 const puzzleProgress = document.querySelector("#puzzle-progress");
 const newColorTargetButton = document.querySelector("#new-color-target");
@@ -250,11 +253,13 @@ levelTwoKilnCards.forEach((card) => {
   const target = kilnTargets.find((kilnTarget) => kilnTarget.id === card.dataset.kiln);
   const heatSlider = card.querySelector(".dual-kiln-heat");
   const ventButton = card.querySelector(".dual-kiln-vent");
+  const scanButton = card.querySelector(".dual-pyrometer-scan");
 
   heatSlider.addEventListener("input", () => {
     target.heat = Number(heatSlider.value);
   });
   ventButton.addEventListener("click", () => toggleLevelTwoKilnVent(target));
+  scanButton.addEventListener("click", () => scanLevelTwoKiln(target));
 });
 renderColorMatch();
 renderKiln();
@@ -482,12 +487,18 @@ function updateLevelTwoObjective() {
   } else if (!kilnTargets[0].inspected) {
     objectiveLabel.textContent = "Use the upper lane to inspect Kiln A";
     testVentState.textContent = "KILN A READY";
+  } else if (!kilnTargets[0].scanned) {
+    objectiveLabel.textContent = "Scan Kiln A with its dedicated pyrometer";
+    testVentState.textContent = "KILN A UNSCANNED";
   } else if (!kilnTargets[0].stabilized) {
     objectiveLabel.textContent = "Stabilize Kiln A at 620–640°C";
     testVentState.textContent = "KILN A ACTIVE";
   } else if (!kilnTargets[1].inspected) {
     objectiveLabel.textContent = "Cross the basalt bridge and inspect Kiln B";
     testVentState.textContent = "KILN A STABLE";
+  } else if (!kilnTargets[1].scanned) {
+    objectiveLabel.textContent = "Scan Kiln B with its dedicated pyrometer";
+    testVentState.textContent = "KILN B UNSCANNED";
   } else if (!kilnTargets[1].stabilized) {
     objectiveLabel.textContent = "Stabilize Kiln B at 660–680°C";
     testVentState.textContent = "KILN B ACTIVE";
@@ -522,6 +533,7 @@ function transitionToLevelTwo() {
     target.integrity = 100;
     target.ventOpen = false;
     target.inspected = false;
+    target.scanned = false;
     target.stableTime = 0;
     target.stabilized = false;
     target.safetyTrip = false;
@@ -541,6 +553,7 @@ function transitionToLevelTwo() {
   newColorTargetButton.disabled = true;
   kilnModule.hidden = true;
   levelTwoKilnModule.hidden = false;
+  filamentPuzzleModule.hidden = true;
   stage.setAttribute("aria-label", "Level 2 faultline chamber");
   canvas.setAttribute(
     "aria-label",
@@ -643,9 +656,17 @@ function updateKiln(deltaTime) {
 }
 
 function toggleLevelTwoKilnVent(target) {
-  if (currentLevel !== 2 || !pyrometerPowered || !target.inspected || target.safetyTrip) return;
+  if (currentLevel !== 2 || !pyrometerPowered || !target.scanned || target.safetyTrip) return;
   target.ventOpen = !target.ventOpen;
   renderLevelTwoKilns();
+}
+
+function scanLevelTwoKiln(target) {
+  if (currentLevel !== 2 || !pyrometerPowered || !levelTwo.scanned || !target.inspected) return;
+  target.scanned = true;
+  showGameMessage(`${target.name} pyrometer locked. Regulate ${target.minimum}–${target.maximum}°C.`);
+  renderLevelTwoKilns();
+  updateLevelTwoObjective();
 }
 
 function updateLevelTwoKilns(deltaTime) {
@@ -675,6 +696,7 @@ function updateLevelTwoKilns(deltaTime) {
 
     const inTargetRange =
       target.inspected &&
+      target.scanned &&
       !target.safetyTrip &&
       target.temperature >= target.minimum &&
       target.temperature <= target.maximum;
@@ -683,7 +705,8 @@ function updateLevelTwoKilns(deltaTime) {
   });
 
   const bothTargetsStable =
-    levelTwo.scanned && kilnTargets.every((target) => target.inspected && target.stabilized);
+    levelTwo.scanned &&
+    kilnTargets.every((target) => target.inspected && target.scanned && target.stabilized);
   if (bothTargetsStable && !levelTwo.complete) {
     levelTwo.complete = true;
     showGameMessage("LEVEL 2 CLEAR — both kiln targets are stable.");
@@ -703,6 +726,7 @@ function renderLevelTwoKilns() {
     const integrityFill = card.querySelector(".dual-kiln-integrity-fill");
     const integrityValue = card.querySelector(".dual-kiln-integrity-value");
     const targetState = card.querySelector(".dual-kiln-target-state");
+    const scanButton = card.querySelector(".dual-pyrometer-scan");
     const ventButton = card.querySelector(".dual-kiln-vent");
     const stateLabel = card.querySelector(".dual-kiln-state");
     const temperature = Math.round(target.temperature);
@@ -711,6 +735,8 @@ function renderLevelTwoKilns() {
       ? "SCAN FAULT VENT 02"
       : !target.inspected
         ? "INSPECT THIS TARGET IN ITS LANE"
+        : !target.scanned
+          ? "SCAN WITH THIS TARGET'S PYROMETER"
         : target.safetyTrip
           ? "SAFETY TRIP · COOL TO 650°C"
           : target.stabilized
@@ -732,15 +758,17 @@ function renderLevelTwoKilns() {
           : target.temperature > target.maximum
             ? "hot"
             : "holding";
-    temperatureLabel.textContent = String(temperature);
+    temperatureLabel.textContent = target.scanned ? String(temperature) : "---";
     if (heatSlider.value !== String(target.heat)) heatSlider.value = String(target.heat);
-    heatSlider.disabled = !pyrometerPowered || !target.inspected;
+    heatSlider.disabled = !pyrometerPowered || !target.scanned;
     heatValue.value = `${target.heat}%`;
     heatValue.textContent = `${target.heat}%`;
     integrityValue.textContent = `${integrity}%`;
     integrityFill.style.width = `${integrity}%`;
     targetState.textContent = status;
-    ventButton.disabled = !pyrometerPowered || !target.inspected || target.safetyTrip;
+    scanButton.disabled = !pyrometerPowered || !levelTwo.scanned || !target.inspected || target.scanned;
+    scanButton.textContent = target.scanned ? "PYROMETER ONLINE" : `SCAN ${target.name.toUpperCase()}`;
+    ventButton.disabled = !pyrometerPowered || !target.scanned || target.safetyTrip;
     ventButton.setAttribute("aria-pressed", String(target.ventOpen));
     ventButton.textContent = target.safetyTrip
       ? "EMERGENCY VENT OPEN"
@@ -751,6 +779,8 @@ function renderLevelTwoKilns() {
       ? "LOCKED"
       : !target.inspected
         ? "UNSCANNED"
+        : !target.scanned
+          ? "SCAN REQUIRED"
         : target.safetyTrip
           ? "SAFETY TRIP"
           : target.stabilized

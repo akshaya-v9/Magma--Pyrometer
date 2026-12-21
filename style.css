@@ -745,6 +745,16 @@ canvas {
   letter-spacing: 0.06em;
 }
 
+.dual-pyrometer-scan {
+  min-height: 24px;
+  font-size: 0.48rem;
+}
+
+.dual-pyrometer-scan:not(:disabled) {
+  border-color: #8d5c3b;
+  color: #f0bd83;
+}
+
 .dual-kiln-target[data-stabilized="true"] .dual-kiln-target-state,
 .dual-kiln-target[data-stabilized="true"] .dual-kiln-state {
   color: #a9d69f;
