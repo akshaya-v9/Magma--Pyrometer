@@ -61,9 +61,15 @@ function drawCave(time) {
 
   drawCeiling();
   drawBackWall();
+  drawHangingChain();
   drawRockColumns();
+  drawStalagmites();
+  drawLavaFissures(time);
   drawLava(time);
   drawPath();
+  drawLavaIslands();
+  drawPathFissures(time);
+  drawCaveProps(time);
   drawSparks(time);
   drawPlayer(time);
   drawVignette();
@@ -298,6 +304,106 @@ function drawRockColumns() {
   });
 }
 
+function drawHangingChain() {
+  context.save();
+  context.strokeStyle = "#342b29";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(615, 146);
+  context.bezierCurveTo(610, 169, 622, 184, 615, 205);
+  context.stroke();
+
+  context.strokeStyle = "rgba(201, 133, 91, 0.28)";
+  context.lineWidth = 1;
+  for (let y = 151; y < 201; y += 9) {
+    const x = 615 + Math.sin(y * 0.12) * 4;
+    context.beginPath();
+    context.ellipse(x, y, 3, 5, 0.25, 0, Math.PI * 2);
+    context.stroke();
+  }
+  context.beginPath();
+  context.moveTo(615, 203);
+  context.lineTo(622, 213);
+  context.lineTo(617, 219);
+  context.stroke();
+  context.restore();
+}
+
+function drawStalagmites() {
+  const formations = [
+    [107, 401, 38, 63],
+    [376, 397, 27, 44],
+    [584, 397, 43, 69],
+    [887, 400, 40, 58],
+  ];
+
+  formations.forEach(([x, base, width, height], index) => {
+    context.beginPath();
+    context.moveTo(x - width, base);
+    context.lineTo(x - width * 0.55, base - height * 0.34);
+    context.lineTo(x - width * 0.25, base - height * 0.3);
+    context.lineTo(x + width * 0.08, base - height);
+    context.lineTo(x + width * 0.28, base - height * 0.48);
+    context.lineTo(x + width * 0.62, base - height * 0.56);
+    context.lineTo(x + width, base);
+    context.closePath();
+    context.fillStyle = index % 2 ? "#201a1b" : "#191719";
+    context.fill();
+    context.strokeStyle = "rgba(171, 106, 75, 0.15)";
+    context.lineWidth = 1;
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(x + width * 0.08, base - height);
+    context.lineTo(x + width * 0.28, base - height * 0.48);
+    context.lineTo(x + width * 0.1, base - 4);
+    context.lineTo(x - width * 0.16, base - 5);
+    context.closePath();
+    context.fillStyle = "rgba(105, 78, 69, 0.2)";
+    context.fill();
+  });
+}
+
+function drawLavaFissures(time) {
+  const fissures = [
+    [184, 329, 0.65],
+    [486, 309, 0.85],
+    [692, 339, 0.58],
+    [858, 317, 0.72],
+  ];
+
+  fissures.forEach(([x, y, intensity], index) => {
+    const flicker = 0.82 + Math.sin(time / 180 + index * 2) * 0.12;
+    const glow = context.createRadialGradient(x, y + 23, 1, x, y + 23, 42);
+    glow.addColorStop(0, `rgba(255, 104, 35, ${0.34 * intensity * flicker})`);
+    glow.addColorStop(1, "rgba(255, 75, 24, 0)");
+    context.fillStyle = glow;
+    context.fillRect(x - 45, y - 22, 90, 90);
+
+    context.save();
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x - 5, y + 12);
+    context.lineTo(x + 3, y + 21);
+    context.lineTo(x - 3, y + 31);
+    context.lineTo(x + 1, y + 42);
+    context.strokeStyle = `rgba(235, 75, 28, ${0.45 * intensity * flicker})`;
+    context.lineWidth = 7;
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(x, y + 2);
+    context.lineTo(x - 4, y + 13);
+    context.lineTo(x + 2, y + 22);
+    context.lineTo(x - 2, y + 31);
+    context.strokeStyle = `rgba(255, 174, 76, ${0.65 * intensity * flicker})`;
+    context.lineWidth = 1.5;
+    context.stroke();
+    context.restore();
+  });
+}
+
 function drawLava(time) {
   const surface = 457 + Math.sin(time / 650) * 3;
   const lava = context.createLinearGradient(0, surface - 30, 0, canvas.height);
@@ -335,6 +441,51 @@ function drawLava(time) {
   glow.addColorStop(1, "rgba(255, 104, 42, 0)");
   context.fillStyle = glow;
   context.fillRect(0, surface - 160, canvas.width, 260);
+}
+
+function drawLavaIslands() {
+  const islands = [
+    [92, 495, 82, 44],
+    [275, 487, 76, 52],
+    [480, 499, 104, 41],
+    [710, 490, 91, 49],
+    [895, 500, 94, 40],
+  ];
+
+  islands.forEach(([x, y, width, height], index) => {
+    context.beginPath();
+    context.moveTo(x - width * 0.65, canvas.height);
+    context.lineTo(x - width * 0.57, y + 12);
+    context.lineTo(x - width * 0.22, y + 3);
+    context.lineTo(x - width * 0.03, y - 10);
+    context.lineTo(x + width * 0.18, y + 1);
+    context.lineTo(x + width * 0.52, y - 3);
+    context.lineTo(x + width * 0.65, y + 11);
+    context.lineTo(x + width * 0.72, canvas.height);
+    context.closePath();
+    context.fillStyle = index % 2 ? "#171719" : "#1d1919";
+    context.fill();
+
+    context.strokeStyle = "rgba(229, 111, 58, 0.42)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(x - width * 0.57, y + 12);
+    context.lineTo(x - width * 0.22, y + 3);
+    context.lineTo(x - width * 0.03, y - 10);
+    context.lineTo(x + width * 0.18, y + 1);
+    context.lineTo(x + width * 0.52, y - 3);
+    context.stroke();
+
+    context.strokeStyle = "rgba(7, 7, 9, 0.75)";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(x - width * 0.2, y + 4);
+    context.lineTo(x - width * 0.13, y + 17);
+    context.lineTo(x - width * 0.3, y + 25);
+    context.moveTo(x + width * 0.28, y + 2);
+    context.lineTo(x + width * 0.22, y + 14);
+    context.stroke();
+  });
 }
 
 function drawPath() {
@@ -393,6 +544,134 @@ function drawPath() {
     context.strokeStyle = "rgba(231, 154, 97, 0.2)";
     context.stroke();
   });
+}
+
+function drawPathFissures(time) {
+  const cracks = [
+    [235, 396],
+    [676, 393],
+    [824, 398],
+  ];
+
+  cracks.forEach(([x, y], index) => {
+    const pulse = 0.5 + (Math.sin(time / 240 + index * 2) + 1) * 0.2;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + 8, y + 3);
+    context.lineTo(x + 12, y - 1);
+    context.lineTo(x + 22, y + 2);
+    context.strokeStyle = `rgba(255, 128, 57, ${pulse})`;
+    context.lineWidth = 1.5;
+    context.stroke();
+  });
+}
+
+function drawCaveProps(time) {
+  drawCrystalCluster(326, 390, 0.8, time);
+  drawCrystalCluster(729, 386, 0.58, time + 900);
+  drawAbandonedMineCart();
+}
+
+function drawCrystalCluster(x, y, scale, time) {
+  const glow = context.createRadialGradient(x, y - 16, 1, x, y - 16, 45 * scale);
+  glow.addColorStop(0, "rgba(238, 133, 64, 0.2)");
+  glow.addColorStop(1, "rgba(238, 133, 64, 0)");
+  context.fillStyle = glow;
+  context.fillRect(x - 48 * scale, y - 65 * scale, 96 * scale, 80 * scale);
+
+  const crystals = [
+    [-14, 0, 27, 0.68],
+    [0, -4, 39, 0.94],
+    [13, 1, 23, 0.58],
+    [-24, 4, 17, 0.5],
+  ];
+
+  crystals.forEach(([offset, baseOffset, height, brightness], index) => {
+    const flicker = 0.88 + Math.sin(time / 310 + index) * 0.08;
+    const crystalX = x + offset * scale;
+    const baseY = y + baseOffset * scale;
+    const crystalWidth = (7 + index % 2) * scale;
+    const crystalHeight = height * scale;
+
+    context.beginPath();
+    context.moveTo(crystalX - crystalWidth, baseY);
+    context.lineTo(crystalX - crystalWidth * 0.65, baseY - crystalHeight * 0.68);
+    context.lineTo(crystalX, baseY - crystalHeight);
+    context.lineTo(crystalX + crystalWidth * 0.7, baseY - crystalHeight * 0.63);
+    context.lineTo(crystalX + crystalWidth, baseY);
+    context.closePath();
+    context.fillStyle = `rgba(135, 67, 39, ${brightness * flicker})`;
+    context.fill();
+    context.strokeStyle = "rgba(255, 178, 98, 0.62)";
+    context.lineWidth = 1;
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(crystalX, baseY - crystalHeight + 2);
+    context.lineTo(crystalX + crystalWidth * 0.7, baseY - crystalHeight * 0.63);
+    context.lineTo(crystalX + crystalWidth * 0.18, baseY - 2);
+    context.closePath();
+    context.fillStyle = "rgba(255, 174, 91, 0.33)";
+    context.fill();
+  });
+}
+
+function drawAbandonedMineCart() {
+  const x = 518;
+  const y = 389;
+
+  context.fillStyle = "rgba(5, 5, 6, 0.46)";
+  context.beginPath();
+  context.ellipse(x, y + 6, 39, 7, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.strokeStyle = "#292526";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(x - 25, y + 1);
+  context.lineTo(x + 28, y + 1);
+  context.stroke();
+
+  [-18, 19].forEach((wheelX) => {
+    context.beginPath();
+    context.arc(x + wheelX, y + 2, 6, 0, Math.PI * 2);
+    context.fillStyle = "#171719";
+    context.fill();
+    context.strokeStyle = "#72513d";
+    context.lineWidth = 1.5;
+    context.stroke();
+  });
+
+  context.beginPath();
+  context.moveTo(x - 25, y - 22);
+  context.lineTo(x + 25, y - 22);
+  context.lineTo(x + 18, y - 3);
+  context.lineTo(x - 19, y - 3);
+  context.closePath();
+  context.fillStyle = "#302725";
+  context.fill();
+  context.strokeStyle = "#77503a";
+  context.lineWidth = 2;
+  context.stroke();
+
+  context.strokeStyle = "rgba(177, 115, 77, 0.65)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(x - 17, y - 17);
+  context.lineTo(x + 16, y - 17);
+  context.moveTo(x - 14, y - 11);
+  context.lineTo(x + 14, y - 11);
+  context.stroke();
+
+  context.fillStyle = "#40332c";
+  context.beginPath();
+  context.moveTo(x - 16, y - 23);
+  context.lineTo(x - 9, y - 32);
+  context.lineTo(x - 1, y - 24);
+  context.lineTo(x + 9, y - 34);
+  context.lineTo(x + 19, y - 22);
+  context.closePath();
+  context.fill();
 }
 
 function drawSparks(time) {
