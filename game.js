@@ -60,8 +60,9 @@ const pyrometerStatus = document.querySelector("#pyrometer-status");
 const filamentIndicators = [...document.querySelectorAll(".filament")];
 const filamentControls = filamentIndicators.map((filament) => filament.querySelector(".filament-control"));
 const filamentColorNames = filamentIndicators.map((filament) => filament.querySelector(".filament-color-name"));
+const alignmentTargets = [...document.querySelectorAll(".alignment-target")];
 const targetColorName = document.querySelector("#target-color-name");
-const targetColorSwatch = document.querySelector("#target-color-swatch");
+const puzzleProgress = document.querySelector("#puzzle-progress");
 const newColorTargetButton = document.querySelector("#new-color-target");
 const colorMatchStatus = document.querySelector("#color-match-status");
 const kilnModule = document.querySelector(".kiln-module");
@@ -72,6 +73,33 @@ const kilnVentButton = document.querySelector("#kiln-vent");
 const kilnStateLabel = document.querySelector("#kiln-state");
 const coreIntegrityFill = document.querySelector("#core-integrity-fill");
 const coreIntegrityValue = document.querySelector("#core-integrity-value");
+const thermalChallenge = document.querySelector("#thermal-challenge");
+const thermalChallengeKicker = document.querySelector("#thermal-challenge-kicker");
+const thermalChallengeTitle = document.querySelector("#thermal-challenge-title");
+const thermalChallengeDescription = document.querySelector("#thermal-challenge-description");
+const thermalChallengeStatus = document.querySelector("#thermal-challenge-status");
+const thermalProgressTrack = document.querySelector(".thermal-progress-track");
+const thermalProgressFill = document.querySelector("#thermal-progress-fill");
+const thermalChallengeSteps = [
+  {
+    title: "BALANCE THE CORE",
+    description: "Close the vent and hold 640–680°C for 5 seconds.",
+    minimum: 640,
+    maximum: 680,
+    ventOpen: false,
+  },
+  {
+    title: "CONTROLLED COOLING",
+    description: "Open the cooling vent and bring the core below 620°C.",
+  },
+  {
+    title: "SAFE REHEAT",
+    description: "Close the vent and hold 650–690°C for 5 seconds.",
+    minimum: 650,
+    maximum: 690,
+    ventOpen: false,
+  },
+];
 const filamentColors = [
   { name: "EMBER", color: "#ff744f", glow: "rgba(255, 116, 79, 0.6)" },
   { name: "GOLD", color: "#ffc05c", glow: "rgba(255, 192, 92, 0.6)" },
@@ -80,11 +108,19 @@ const filamentColors = [
   { name: "GLASS", color: "#69c8f2", glow: "rgba(105, 200, 242, 0.58)" },
   { name: "VOID", color: "#bd91ef", glow: "rgba(189, 145, 239, 0.58)" },
 ];
-const filamentColorIndexes = [0, 1, 2, 3];
+const alignmentPuzzles = [
+  [0, 1, 2, 3],
+  [4, 2, 0, 5],
+  [3, 5, 1, 4],
+];
+const filamentColorIndexes = [1, 3, 5, 1];
 let currentInteraction = null;
 let messageTimeout;
 let pyrometerPowered = true;
-let targetColorIndex = Math.floor(Math.random() * filamentColors.length);
+let currentPuzzleIndex = 0;
+let alignmentComplete = false;
+let thermalChallengeIndex = 0;
+let thermalHoldTime = 0;
 const kiln = {
   temperature: 650,
   heat: Number(kilnHeatSlider.value),
@@ -152,7 +188,7 @@ pyrometerToggle.addEventListener("click", togglePyrometer);
 pyrometerClose.addEventListener("click", () => setPyrometerOpen(false));
 pyrometerPower.addEventListener("click", togglePyrometerPower);
 pyrometerScan.addEventListener("click", scanBasaltCrust);
-newColorTargetButton.addEventListener("click", startNewColorMatch);
+newColorTargetButton.addEventListener("click", handleAlignmentPuzzleAction);
 filamentControls.forEach((control, index) => {
   control.addEventListener("click", () => cycleFilamentColor(index));
 });
@@ -165,6 +201,7 @@ kilnHeatSlider.addEventListener("input", () => {
 kilnVentButton.addEventListener("click", toggleKilnVent);
 renderColorMatch();
 renderKiln();
+renderThermalChallenge();
 
 function update(deltaTime) {
   let dx = 0;
@@ -206,6 +243,7 @@ function update(deltaTime) {
   updateKiln(deltaTime);
   updateBasaltVents(deltaTime);
   updateTutorial();
+  updateThermalChallenge(deltaTime);
 }
 
 function isPositionBlocked(x, y) {
@@ -322,14 +360,13 @@ function togglePyrometerPower() {
   newColorTargetButton.disabled = !pyrometerPowered;
   kilnHeatSlider.disabled = !pyrometerPowered;
   kilnVentButton.disabled = !pyrometerPowered || kiln.safetyTrip;
-  filamentControls.forEach((control) => {
-    control.disabled = !pyrometerPowered;
-  });
   pyrometerReading.textContent = "---";
   pyrometerStatus.textContent = pyrometerPowered ? "READY · PRESS SCAN" : "INSTRUMENT POWERED DOWN";
   filamentIndicators.forEach((filament) => {
     filament.dataset.lit = "false";
   });
+  renderColorMatch();
+  renderThermalChallenge();
 }
 
 function toggleKilnVent() {
@@ -405,56 +442,194 @@ function renderKiln() {
   kilnVentButton.disabled = !pyrometerPowered || kiln.safetyTrip;
 }
 
+function updateThermalChallenge(deltaTime) {
+  if (!tutorial.complete || !pyrometerPowered || thermalChallengeIndex >= thermalChallengeSteps.length) {
+    renderThermalChallenge();
+    return;
+  }
+
+  const challenge = thermalChallengeSteps[thermalChallengeIndex];
+  if (thermalChallengeIndex === 1) {
+    if (kiln.ventOpen && kiln.temperature <= 620) {
+      thermalChallengeIndex += 1;
+    }
+  } else {
+    const inTargetRange =
+      kiln.ventOpen === challenge.ventOpen &&
+      kiln.temperature >= challenge.minimum &&
+      kiln.temperature <= challenge.maximum;
+    thermalHoldTime = inTargetRange ? Math.min(5, thermalHoldTime + deltaTime) : 0;
+    if (thermalHoldTime >= 5) {
+      thermalChallengeIndex += 1;
+      thermalHoldTime = 0;
+    }
+  }
+
+  renderThermalChallenge();
+}
+
+function renderThermalChallenge() {
+  if (!tutorial.complete) {
+    thermalChallenge.dataset.state = "locked";
+    thermalChallengeKicker.textContent = "TEMPERATURE CHALLENGES · LOCKED";
+    thermalChallengeTitle.textContent = "Complete Level 1 to begin";
+    thermalChallengeDescription.textContent = "Regulate the core through three safe operating challenges.";
+    thermalChallengeStatus.textContent = "LOCKED";
+    setThermalProgress(0);
+    return;
+  }
+
+  if (thermalChallengeIndex >= thermalChallengeSteps.length) {
+    thermalChallenge.dataset.state = "complete";
+    thermalChallengeKicker.textContent = "TEMPERATURE CHALLENGES · COMPLETE";
+    thermalChallengeTitle.textContent = "All challenges complete";
+    thermalChallengeDescription.textContent = "The fragile core is stable and safely calibrated.";
+    thermalChallengeStatus.textContent = "3 / 3 COMPLETE";
+    setThermalProgress(100);
+    return;
+  }
+
+  const challenge = thermalChallengeSteps[thermalChallengeIndex];
+  const temperature = Math.round(kiln.temperature);
+  const isCoolingChallenge = thermalChallengeIndex === 1;
+  thermalChallenge.dataset.state = pyrometerPowered ? "active" : "paused";
+  thermalChallengeKicker.textContent =
+    `TEMPERATURE CHALLENGE ${thermalChallengeIndex + 1} / ${thermalChallengeSteps.length}`;
+  thermalChallengeTitle.textContent = challenge.title;
+  thermalChallengeDescription.textContent = challenge.description;
+
+  if (!pyrometerPowered) {
+    thermalChallengeStatus.textContent = "POWER OFF · PAUSED";
+  } else if (isCoolingChallenge) {
+    thermalChallengeStatus.textContent = kiln.ventOpen
+      ? `COOLING · ${temperature}°C / 620°C`
+      : "OPEN THE COOLING VENT";
+    setThermalProgress(((680 - kiln.temperature) / 60) * 100);
+    return;
+  } else if (kiln.ventOpen !== challenge.ventOpen) {
+    thermalChallengeStatus.textContent = challenge.ventOpen
+      ? "OPEN THE COOLING VENT"
+      : "CLOSE THE COOLING VENT";
+  } else if (kiln.temperature < challenge.minimum) {
+    thermalChallengeStatus.textContent = `CORE TOO COLD · ${temperature}°C`;
+  } else if (kiln.temperature > challenge.maximum) {
+    thermalChallengeStatus.textContent = `CORE TOO HOT · ${temperature}°C`;
+  } else {
+    thermalChallengeStatus.textContent = `HOLDING ${thermalHoldTime.toFixed(1)} / 5.0 SEC`;
+  }
+
+  setThermalProgress((thermalHoldTime / 5) * 100);
+}
+
+function setThermalProgress(progress) {
+  const value = Math.max(0, Math.min(100, Math.round(progress)));
+  thermalProgressFill.style.width = `${value}%`;
+  thermalProgressTrack.setAttribute("aria-valuenow", String(value));
+}
+
 function cycleFilamentColor(index) {
-  if (!pyrometerPowered || pyrometerPanel.dataset.match === "true") return;
+  if (!pyrometerPowered || pyrometerPanel.dataset.match === "true" || alignmentComplete) return;
   filamentColorIndexes[index] = (filamentColorIndexes[index] + 1) % filamentColors.length;
   renderColorMatch();
 }
 
-function startNewColorMatch() {
+function handleAlignmentPuzzleAction() {
   if (!pyrometerPowered) return;
 
-  const previousTarget = targetColorIndex;
-  while (targetColorIndex === previousTarget) {
-    targetColorIndex = Math.floor(Math.random() * filamentColors.length);
+  if (alignmentComplete) {
+    currentPuzzleIndex = 0;
+    alignmentComplete = false;
+    resetAlignmentPuzzle();
+  } else if (isAlignmentPuzzleSolved()) {
+    if (currentPuzzleIndex === alignmentPuzzles.length - 1) {
+      alignmentComplete = true;
+    } else {
+      currentPuzzleIndex += 1;
+      resetAlignmentPuzzle();
+    }
+  } else {
+    resetAlignmentPuzzle();
   }
 
-  filamentColorIndexes.forEach((_, index) => {
-    filamentColorIndexes[index] = (targetColorIndex + index + 1) % filamentColors.length;
-  });
-  pyrometerPanel.dataset.match = "false";
   renderColorMatch();
 }
 
+function resetAlignmentPuzzle() {
+  const targets = alignmentPuzzles[currentPuzzleIndex];
+  targets.forEach((target, index) => {
+    filamentColorIndexes[index] = (target + index + 1) % filamentColors.length;
+  });
+}
+
+function isAlignmentPuzzleSolved() {
+  return alignmentPuzzles[currentPuzzleIndex].every(
+    (target, index) => filamentColorIndexes[index] === target,
+  );
+}
+
 function renderColorMatch() {
-  const target = filamentColors[targetColorIndex];
-  const matched = filamentColorIndexes.every((colorIndex) => colorIndex === targetColorIndex);
-  targetColorName.textContent = target.name;
-  targetColorSwatch.style.setProperty("--target-color", target.color);
-  targetColorSwatch.style.setProperty("--target-glow", target.glow);
-  targetColorSwatch.setAttribute("aria-label", `Target color: ${target.name.toLowerCase()}`);
+  const targets = alignmentPuzzles[currentPuzzleIndex];
+  const matchedCount = targets.filter(
+    (target, index) => filamentColorIndexes[index] === target,
+  ).length;
+  const matched = matchedCount === targets.length;
+  targetColorName.textContent = alignmentComplete
+    ? "ALL PUZZLES COMPLETE"
+    : `PUZZLE ${currentPuzzleIndex + 1} / ${alignmentPuzzles.length}`;
+  puzzleProgress.textContent = String(currentPuzzleIndex + 1).padStart(2, "0");
+  puzzleProgress.setAttribute(
+    "aria-label",
+    alignmentComplete ? "All three puzzles complete" : `Puzzle ${currentPuzzleIndex + 1} of ${alignmentPuzzles.length}`,
+  );
   pyrometerPanel.dataset.match = String(matched);
 
   filamentIndicators.forEach((filament, index) => {
     const colorIndex = filamentColorIndexes[index];
     const color = filamentColors[colorIndex];
+    const targetColor = filamentColors[targets[index]];
     const control = filamentControls[index];
+    const target = alignmentTargets[index];
+    target.querySelector(".alignment-target-glass").style.setProperty("--target-color", targetColor.color);
+    target.querySelector(".alignment-target-glass").style.setProperty("--target-glow", targetColor.glow);
+    target.setAttribute(
+      "aria-label",
+      `Filament ${filament.dataset.level} target: ${targetColor.name.toLowerCase()}`,
+    );
     control.disabled = !pyrometerPowered || matched;
     control.style.setProperty("--filament-color", color.color);
     control.style.setProperty("--filament-glow", color.glow);
     control.setAttribute(
       "aria-label",
-      `Filament ${filament.dataset.level}, ${color.name.toLowerCase()}${matched ? ", matched" : ""}`,
+      `Filament ${filament.dataset.level}, ${color.name.toLowerCase()}, target ${targetColor.name.toLowerCase()}${colorIndex === targets[index] ? ", aligned" : ""}`,
     );
     filamentColorNames[index].textContent = color.name;
   });
 
-  if (matched) {
-    colorMatchStatus.textContent = "MATCH CONFIRMED · CRUST PATTERN STABLE";
+  if (alignmentComplete) {
+    colorMatchStatus.textContent = "CALIBRATION COMPLETE · ALL PUZZLES SOLVED";
+  } else if (matched) {
+    colorMatchStatus.textContent = "PATTERN ALIGNED · PRESS NEXT";
   } else {
-    const correctCount = filamentColorIndexes.filter((colorIndex) => colorIndex === targetColorIndex).length;
-    colorMatchStatus.textContent = `${correctCount} / 4 FILAMENTS MATCHING`;
+    colorMatchStatus.textContent = `${matchedCount} / 4 FILAMENTS ALIGNED`;
   }
+
+  newColorTargetButton.textContent = alignmentComplete
+    ? "REPLAY"
+    : matched
+      ? currentPuzzleIndex === alignmentPuzzles.length - 1
+        ? "FINISH"
+        : "NEXT"
+      : "RESET";
+  newColorTargetButton.setAttribute(
+    "aria-label",
+    alignmentComplete
+      ? "Replay filament alignment puzzles"
+      : matched
+        ? currentPuzzleIndex === alignmentPuzzles.length - 1
+          ? "Finish filament alignment puzzles"
+          : "Load the next filament alignment puzzle"
+        : "Reset this filament alignment puzzle",
+  );
 }
 
 function scanBasaltCrust() {

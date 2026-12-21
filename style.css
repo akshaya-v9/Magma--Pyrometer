@@ -251,10 +251,11 @@ canvas {
   position: absolute;
   z-index: 4;
   top: 62px;
+  bottom: 12px;
   right: 24px;
   width: 260px;
   padding: 14px;
-  max-height: calc(100vh - 100px);
+  max-height: none;
   overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid #6c4b35;
@@ -379,13 +380,14 @@ canvas {
   letter-spacing: 0.08em;
 }
 
-.target-color-swatch {
-  width: 25px;
-  height: 25px;
-  border: 1px solid rgb(255 235 198 / 48%);
-  border-radius: 50%;
-  background: var(--target-color, #ffae57);
-  box-shadow: 0 0 13px var(--target-glow, rgb(255 174 87 / 60%));
+.puzzle-progress {
+  min-width: 29px;
+  padding: 5px 3px;
+  border: 1px solid #684b35;
+  color: #efb16d;
+  font-family: "DM Mono", monospace;
+  font-size: 0.55rem;
+  text-align: center;
 }
 
 .new-target-button {
@@ -423,6 +425,40 @@ canvas {
 .temperature-value > span {
   color: #b99572;
   font-size: 0.65rem;
+}
+
+.alignment-target-array {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin: 0 0 3px;
+  padding: 5px;
+  border: 1px solid rgb(132 101 76 / 18%);
+  background: rgb(7 8 10 / 35%);
+  list-style: none;
+}
+
+.alignment-target {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.alignment-target-index {
+  color: #837264;
+  font-family: "DM Mono", monospace;
+  font-size: 0.42rem;
+}
+
+.alignment-target-glass {
+  width: 9px;
+  height: 12px;
+  border: 1px solid var(--target-color, #ffae57);
+  border-radius: 5px 5px 3px 3px;
+  background: var(--target-color, #ffae57);
+  box-shadow: 0 0 7px var(--target-glow, rgb(255 174 87 / 55%));
 }
 
 .filament-array {
@@ -542,8 +578,9 @@ canvas {
   text-shadow: 0 0 9px rgb(123 216 135 / 35%);
 }
 
-.pyrometer-panel[data-match="true"] .target-color-swatch {
-  box-shadow: 0 0 19px var(--target-glow, rgb(255 174 87 / 75%));
+.pyrometer-panel[data-match="true"] .puzzle-progress {
+  border-color: #6f9c68;
+  color: #a9d69f;
 }
 
 .pyrometer-panel[data-match="true"] .filament-array {
@@ -664,6 +701,67 @@ canvas {
 .kiln-temperature strong {
   font-size: 1.12rem;
   font-weight: 500;
+}
+
+.thermal-challenge {
+  margin-top: 9px;
+  padding: 7px;
+  border: 1px solid rgb(185 121 77 / 25%);
+  background: rgb(7 8 10 / 42%);
+}
+
+.thermal-challenge-kicker,
+.thermal-challenge-status {
+  display: block;
+  color: #b89065;
+  font-family: "DM Mono", monospace;
+  font-size: 0.42rem;
+  letter-spacing: 0.08em;
+}
+
+.thermal-challenge-title {
+  display: block;
+  margin-top: 4px;
+  color: #e9d8c5;
+  font-family: "DM Mono", monospace;
+  font-size: 0.53rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.thermal-challenge p {
+  margin: 3px 0 5px;
+  color: #a99581;
+  font-size: 0.52rem;
+  line-height: 1.35;
+}
+
+.thermal-progress-track {
+  height: 3px;
+  overflow: hidden;
+  background: #30251f;
+}
+
+.thermal-progress-track > span {
+  width: 0;
+  height: 100%;
+  display: block;
+  background: #91b982;
+  transition: width 180ms ease;
+}
+
+.thermal-challenge-status {
+  margin-top: 4px;
+  color: #9ab582;
+  text-align: right;
+}
+
+.thermal-challenge[data-state="locked"] .thermal-challenge-status {
+  color: #8d7b6c;
+}
+
+.thermal-challenge[data-state="complete"] {
+  border-color: rgb(134 187 126 / 42%);
 }
 
 .heat-control,
@@ -1071,8 +1169,10 @@ kbd {
   .pyrometer-panel {
     position: fixed;
     top: 50%;
+    bottom: auto;
     right: 12px;
     width: min(260px, calc(100vw - 24px));
+    max-height: calc(100vh - 100px);
     transform: translateY(-50%);
   }
 

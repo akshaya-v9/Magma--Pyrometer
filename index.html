@@ -111,13 +111,31 @@
 
           <div class="target-color-card">
             <span class="target-color-copy">
-              <span class="instrument-kicker">MATCH THE SAMPLE</span>
-              <strong id="target-color-name">EMBER</strong>
+              <span class="instrument-kicker">FILAMENT ALIGNMENT</span>
+              <strong id="target-color-name">PUZZLE 1 / 3</strong>
             </span>
-            <span class="target-color-swatch" id="target-color-swatch" aria-label="Target color: ember"></span>
-            <button class="new-target-button" id="new-color-target" type="button">NEW</button>
+            <span class="puzzle-progress" id="puzzle-progress" aria-label="Puzzle 1 of 3">01</span>
+            <button class="new-target-button" id="new-color-target" type="button">RESET</button>
           </div>
 
+          <ol class="alignment-target-array" aria-label="Target colors for each filament">
+            <li class="alignment-target" data-level="1">
+              <span class="alignment-target-index">I</span>
+              <span class="alignment-target-glass"></span>
+            </li>
+            <li class="alignment-target" data-level="2">
+              <span class="alignment-target-index">II</span>
+              <span class="alignment-target-glass"></span>
+            </li>
+            <li class="alignment-target" data-level="3">
+              <span class="alignment-target-index">III</span>
+              <span class="alignment-target-glass"></span>
+            </li>
+            <li class="alignment-target" data-level="4">
+              <span class="alignment-target-index">IV</span>
+              <span class="alignment-target-glass"></span>
+            </li>
+          </ol>
           <ol class="filament-array" aria-label="Choose a color for each of the four filaments">
             <li class="filament" data-level="1" aria-label="Filament I">
               <button class="filament-control" type="button" aria-label="Filament I color">
@@ -148,9 +166,9 @@
               </button>
             </li>
           </ol>
-          <p class="filament-instructions">Select a filament to cycle its color. Match all four.</p>
+          <p class="filament-instructions">Match each filament to the target directly above it.</p>
           <p class="color-match-status" id="color-match-status" role="status" aria-live="polite">
-            ALIGN ALL FILAMENTS WITH THE SAMPLE
+            ALIGN ALL FOUR FILAMENTS
           </p>
 
           <div class="pyrometer-actions">
@@ -176,6 +194,22 @@
                 <span class="kiln-limit">AUTO-TRIP AT 740°C</span>
               </span>
               <span class="kiln-temperature"><strong id="kiln-temperature">650</strong>°C</span>
+            </div>
+            <div class="thermal-challenge" id="thermal-challenge" data-state="locked">
+              <span class="thermal-challenge-kicker" id="thermal-challenge-kicker">TEMPERATURE CHALLENGES · LOCKED</span>
+              <strong class="thermal-challenge-title" id="thermal-challenge-title" aria-live="polite">Complete Level 1 to begin</strong>
+              <p id="thermal-challenge-description">Regulate the core through three safe operating challenges.</p>
+              <div
+                class="thermal-progress-track"
+                role="progressbar"
+                aria-label="Temperature challenge progress"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <span id="thermal-progress-fill"></span>
+              </div>
+              <span class="thermal-challenge-status" id="thermal-challenge-status">LOCKED</span>
             </div>
             <label class="heat-control" for="kiln-heat">
               <span>HEAT FEED</span>
