@@ -694,6 +694,15 @@ canvas {
   letter-spacing: 0.08em;
 }
 
+.dual-sweep-instruction {
+  margin: 0;
+  color: #91a9c7;
+  font-family: "DM Mono", monospace;
+  font-size: 0.43rem;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+}
+
 .dual-kiln-target {
   display: flex;
   flex-direction: column;
@@ -743,6 +752,17 @@ canvas {
   font-family: "DM Mono", monospace;
   font-size: 0.42rem;
   letter-spacing: 0.06em;
+}
+
+.dual-kiln-deadline {
+  color: #a7b6c8;
+  font-family: "DM Mono", monospace;
+  font-size: 0.42rem;
+  letter-spacing: 0.06em;
+}
+
+.dual-kiln-deadline[data-urgent="true"] {
+  color: #ff886d;
 }
 
 .dual-pyrometer-scan {

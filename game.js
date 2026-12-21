@@ -18,6 +18,10 @@ const movementKeys = new Set([
 ]);
 const spotlightKeys = new Set(["q", "r"]);
 const fullCircle = Math.PI * 2;
+const kilnChallengeSeconds = 30;
+const sweepPeriodSeconds = 8;
+const sweepHalfAngle = 0.24;
+const rotatingSpotlight = { x: 480, y: 252, angle: 0.45 };
 const playerRadius = 11;
 const gate = { x: 780, y: 384, open: false };
 const testVent = { x: 258, y: 386, groundY: 394, radius: 24, inspected: false };
@@ -41,6 +45,8 @@ const kilnTargets = [
     stableTime: 0,
     stabilized: false,
     safetyTrip: false,
+    challengeTime: kilnChallengeSeconds,
+    timedOut: false,
   },
   {
     id: "b",
@@ -59,6 +65,8 @@ const kilnTargets = [
     stableTime: 0,
     stabilized: false,
     safetyTrip: false,
+    challengeTime: kilnChallengeSeconds,
+    timedOut: false,
   },
 ];
 const tutorial = {
@@ -171,6 +179,7 @@ let currentPuzzleIndex = 0;
 let alignmentComplete = false;
 let thermalChallengeIndex = 0;
 let thermalHoldTime = 0;
+let spotlightClock = 0;
 const kiln = {
   temperature: 650,
   heat: Number(kilnHeatSlider.value),
@@ -304,12 +313,35 @@ function update(deltaTime) {
     if (currentLevel === 1) tutorial.moved = true;
     else levelTwo.moved = true;
   }
+  updateRotatingSpotlight(deltaTime);
   updateInteractionTarget();
   updateKiln(deltaTime);
   updateBasaltVents(deltaTime);
   updateTutorial();
   updateThermalChallenge(deltaTime);
   updateLevelOneWin();
+}
+
+function updateRotatingSpotlight(deltaTime) {
+  if (currentLevel !== 2) return;
+
+  spotlightClock = (spotlightClock + deltaTime) % sweepPeriodSeconds;
+  rotatingSpotlight.angle =
+    0.45 + 0.8 * Math.sin((spotlightClock / sweepPeriodSeconds) * fullCircle);
+}
+
+function isTargetInRotatingSpotlight(target) {
+  if (currentLevel !== 2) return false;
+
+  const targetAngle = Math.atan2(
+    target.y - rotatingSpotlight.y,
+    target.x - rotatingSpotlight.x,
+  );
+  const angleDifference = Math.atan2(
+    Math.sin(targetAngle - rotatingSpotlight.angle),
+    Math.cos(targetAngle - rotatingSpotlight.angle),
+  );
+  return Math.abs(angleDifference) <= sweepHalfAngle;
 }
 
 function isPositionBlocked(x, y) {
@@ -518,6 +550,8 @@ function transitionToLevelTwo() {
   player.y = 330;
   player.facing = 0;
   player.spotlightAngle = 0;
+  spotlightClock = 0;
+  rotatingSpotlight.angle = 0.45;
   testVent.x = 480;
   testVent.y = 330;
   testVent.groundY = 340;
@@ -537,6 +571,8 @@ function transitionToLevelTwo() {
     target.stableTime = 0;
     target.stabilized = false;
     target.safetyTrip = false;
+    target.challengeTime = kilnChallengeSeconds;
+    target.timedOut = false;
   });
   basaltVents.forEach((vent) => {
     vent.x = testVent.x;
@@ -662,8 +698,20 @@ function toggleLevelTwoKilnVent(target) {
 }
 
 function scanLevelTwoKiln(target) {
-  if (currentLevel !== 2 || !pyrometerPowered || !levelTwo.scanned || !target.inspected) return;
+  if (
+    currentLevel !== 2 ||
+    !pyrometerPowered ||
+    !levelTwo.scanned ||
+    !target.inspected ||
+    target.scanned ||
+    !isTargetInRotatingSpotlight(target)
+  ) {
+    return;
+  }
+
   target.scanned = true;
+  target.challengeTime = kilnChallengeSeconds;
+  target.timedOut = false;
   showGameMessage(`${target.name} pyrometer locked. Regulate ${target.minimum}–${target.maximum}°C.`);
   renderLevelTwoKilns();
   updateLevelTwoObjective();
@@ -702,6 +750,16 @@ function updateLevelTwoKilns(deltaTime) {
       target.temperature <= target.maximum;
     target.stableTime = inTargetRange ? Math.min(5, target.stableTime + deltaTime) : 0;
     target.stabilized = target.stableTime >= 5;
+
+    if (target.scanned && !target.stabilized) {
+      target.challengeTime = Math.max(0, target.challengeTime - deltaTime);
+      if (target.challengeTime === 0) {
+        target.scanned = false;
+        target.timedOut = true;
+        target.stableTime = 0;
+        showGameMessage(`${target.name.toUpperCase()} WINDOW EXPIRED — rescan during the spotlight sweep.`);
+      }
+    }
   });
 
   const bothTargetsStable =
@@ -726,17 +784,23 @@ function renderLevelTwoKilns() {
     const integrityFill = card.querySelector(".dual-kiln-integrity-fill");
     const integrityValue = card.querySelector(".dual-kiln-integrity-value");
     const targetState = card.querySelector(".dual-kiln-target-state");
+    const deadlineLabel = card.querySelector(".dual-kiln-deadline");
     const scanButton = card.querySelector(".dual-pyrometer-scan");
     const ventButton = card.querySelector(".dual-kiln-vent");
     const stateLabel = card.querySelector(".dual-kiln-state");
     const temperature = Math.round(target.temperature);
     const integrity = Math.round(target.integrity);
+    const spotlightAligned = isTargetInRotatingSpotlight(target);
     const status = !levelTwo.scanned
       ? "SCAN FAULT VENT 02"
       : !target.inspected
         ? "INSPECT THIS TARGET IN ITS LANE"
         : !target.scanned
-          ? "SCAN WITH THIS TARGET'S PYROMETER"
+          ? target.timedOut
+            ? "WINDOW EXPIRED · RESCAN WHEN ALIGNED"
+            : spotlightAligned
+              ? "SPOTLIGHT ALIGNED · SCAN NOW"
+              : "WAIT FOR ROTATING SPOTLIGHT"
         : target.safetyTrip
           ? "SAFETY TRIP · COOL TO 650°C"
           : target.stabilized
@@ -759,6 +823,16 @@ function renderLevelTwoKilns() {
             ? "hot"
             : "holding";
     temperatureLabel.textContent = target.scanned ? String(temperature) : "---";
+    deadlineLabel.textContent = target.stabilized
+      ? "WINDOW CLEARED"
+      : target.scanned
+        ? `${Math.ceil(target.challengeTime)} SEC LEFT`
+        : target.timedOut
+          ? "TIME EXPIRED"
+          : "30 SEC WINDOW";
+    deadlineLabel.dataset.urgent = String(
+      target.scanned && target.challengeTime <= 10 && !target.stabilized,
+    );
     if (heatSlider.value !== String(target.heat)) heatSlider.value = String(target.heat);
     heatSlider.disabled = !pyrometerPowered || !target.scanned;
     heatValue.value = `${target.heat}%`;
@@ -766,8 +840,21 @@ function renderLevelTwoKilns() {
     integrityValue.textContent = `${integrity}%`;
     integrityFill.style.width = `${integrity}%`;
     targetState.textContent = status;
-    scanButton.disabled = !pyrometerPowered || !levelTwo.scanned || !target.inspected || target.scanned;
-    scanButton.textContent = target.scanned ? "PYROMETER ONLINE" : `SCAN ${target.name.toUpperCase()}`;
+    scanButton.disabled =
+      !pyrometerPowered ||
+      !levelTwo.scanned ||
+      !target.inspected ||
+      target.scanned ||
+      !spotlightAligned;
+    scanButton.textContent = target.scanned
+      ? "PYROMETER ONLINE"
+      : !levelTwo.scanned || !target.inspected
+        ? `SCAN ${target.name.toUpperCase()}`
+        : !spotlightAligned
+          ? "WAIT FOR SWEEP"
+          : target.timedOut
+            ? "RETRY SCAN"
+            : `SCAN ${target.name.toUpperCase()}`;
     ventButton.disabled = !pyrometerPowered || !target.scanned || target.safetyTrip;
     ventButton.setAttribute("aria-pressed", String(target.ventOpen));
     ventButton.textContent = target.safetyTrip
@@ -2330,8 +2417,38 @@ function drawAtmosphere(time) {
   drawFog(time);
   drawLightBounce(time);
   drawDarkness(time);
+  if (currentLevel === 2) drawRotatingSpotlight();
   drawVignette(time);
   drawGrain(time);
+}
+
+function drawRotatingSpotlight() {
+  context.save();
+  context.globalCompositeOperation = "screen";
+  context.translate(rotatingSpotlight.x, rotatingSpotlight.y);
+  context.rotate(rotatingSpotlight.angle);
+
+  const beam = context.createLinearGradient(0, 0, 345, 0);
+  beam.addColorStop(0, "rgba(153, 191, 239, 0.02)");
+  beam.addColorStop(0.35, "rgba(153, 191, 239, 0.1)");
+  beam.addColorStop(1, "rgba(153, 191, 239, 0.015)");
+  context.fillStyle = beam;
+  context.beginPath();
+  context.moveTo(0, -7);
+  context.lineTo(345, -70);
+  context.lineTo(345, 70);
+  context.lineTo(0, 7);
+  context.closePath();
+  context.fill();
+
+  context.strokeStyle = "rgba(176, 207, 247, 0.17)";
+  context.lineWidth = 1;
+  context.stroke();
+  context.fillStyle = "rgba(176, 207, 247, 0.48)";
+  context.beginPath();
+  context.arc(0, 0, 4, 0, fullCircle);
+  context.fill();
+  context.restore();
 }
 
 function drawFog(time) {
