@@ -98,6 +98,15 @@ const sparks = Array.from({ length: 34 }, (_, index) => ({
   phase: index * 1.7,
 }));
 
+const basaltVents = [
+  { x: 258, groundY: 394, interval: 5.2, nextBurst: 1.3, pulse: 0, emission: 0 },
+  { x: 448, groundY: 391, interval: 6.1, nextBurst: 3.4, pulse: 0, emission: 0 },
+  { x: 842, groundY: 394, interval: 5.7, nextBurst: 4.8, pulse: 0, emission: 0 },
+];
+const ventParticles = [];
+const ventCrust = [];
+let ventClock = 0;
+
 const grain = Array.from({ length: 110 }, (_, index) => ({
   x: (index * 127 + 31) % canvas.width,
   y: (index * 211 + 17) % canvas.height,
@@ -191,6 +200,7 @@ function update(deltaTime) {
   if (player.moving) player.walkTime += deltaTime * 10;
   updateInteractionTarget();
   updateKiln(deltaTime);
+  updateBasaltVents(deltaTime);
 }
 
 function isPositionBlocked(x, y) {
@@ -514,6 +524,7 @@ function drawCave(time) {
   drawPath();
   drawLavaIslands();
   drawPathFissures(time);
+  drawBasaltVents(time);
   drawCaveProps(time);
   drawSparks(time);
   drawPlayer(time);
@@ -1020,6 +1031,195 @@ function drawPathFissures(time) {
     context.lineWidth = 1.5;
     context.stroke();
   });
+}
+
+function updateBasaltVents(deltaTime) {
+  ventClock += deltaTime;
+
+  basaltVents.forEach((vent) => {
+    vent.pulse = Math.max(0, vent.pulse - deltaTime * 1.8);
+    if (ventClock >= vent.nextBurst) {
+      vent.nextBurst += vent.interval;
+      vent.pulse = 1;
+      vent.emission += 1;
+      emitVentBurst(vent);
+    }
+  });
+
+  for (let index = ventParticles.length - 1; index >= 0; index -= 1) {
+    const particle = ventParticles[index];
+    particle.age += deltaTime;
+    particle.x += particle.vx * deltaTime;
+    particle.y += particle.vy * deltaTime;
+    particle.vx *= Math.max(0, 1 - deltaTime * 0.7);
+    particle.vy += particle.gravity * deltaTime;
+
+    if (particle.kind === "magma" && particle.y >= particle.groundY) {
+      ventCrust.push({
+        x: particle.x,
+        y: particle.groundY - 2,
+        size: particle.size * (0.8 + (particle.seed % 4) * 0.08),
+        age: 0,
+        seed: particle.seed,
+      });
+      if (ventCrust.length > 42) ventCrust.shift();
+      ventParticles.splice(index, 1);
+    } else if (particle.age >= particle.life) {
+      ventParticles.splice(index, 1);
+    }
+  }
+
+  ventCrust.forEach((fragment) => {
+    fragment.age += deltaTime;
+  });
+}
+
+function emitVentBurst(vent) {
+  const seed = vent.emission * 17 + vent.x;
+  for (let index = 0; index < 8; index += 1) {
+    const variation = Math.sin(seed * 0.11 + index * 2.4);
+    const magma = index < 5;
+    ventParticles.push({
+      kind: magma ? "magma" : "steam",
+      x: vent.x + variation * 9,
+      y: vent.groundY - 9,
+      vx: variation * (magma ? 49 : 25),
+      vy: magma ? -94 - (index % 3) * 21 : -37 - (index % 3) * 11,
+      gravity: magma ? 190 : -4,
+      groundY: vent.groundY,
+      size: magma ? 3 + (index % 3) * 1.2 : 9 + (index % 3) * 4,
+      age: 0,
+      life: magma ? 1.35 : 1.2 + (index % 3) * 0.25,
+      seed: index + vent.emission,
+    });
+  }
+}
+
+function drawBasaltVents(time) {
+  basaltVents.forEach((vent) => {
+    const pulse = vent.pulse > 0
+      ? Math.min(1, vent.pulse + Math.sin(time / 95 + vent.x) * 0.05)
+      : 0;
+    const glow = context.createRadialGradient(
+      vent.x,
+      vent.groundY - 7,
+      1,
+      vent.x,
+      vent.groundY - 7,
+      34 + pulse * 34,
+    );
+    glow.addColorStop(0, `rgba(255, 91, 37, ${0.22 + pulse * 0.37})`);
+    glow.addColorStop(0.45, `rgba(199, 61, 32, ${0.1 + pulse * 0.16})`);
+    glow.addColorStop(1, "rgba(132, 38, 27, 0)");
+    context.fillStyle = glow;
+    context.fillRect(vent.x - 70, vent.groundY - 75, 140, 120);
+
+    context.beginPath();
+    context.moveTo(vent.x - 28, vent.groundY + 1);
+    context.lineTo(vent.x - 23, vent.groundY - 8);
+    context.lineTo(vent.x - 14, vent.groundY - 6);
+    context.lineTo(vent.x - 8, vent.groundY - 14);
+    context.lineTo(vent.x + 1, vent.groundY - 9);
+    context.lineTo(vent.x + 11, vent.groundY - 15);
+    context.lineTo(vent.x + 19, vent.groundY - 7);
+    context.lineTo(vent.x + 27, vent.groundY - 9);
+    context.lineTo(vent.x + 31, vent.groundY + 1);
+    context.closePath();
+    context.fillStyle = "#191719";
+    context.fill();
+    context.strokeStyle = "rgba(120, 74, 56, 0.62)";
+    context.lineWidth = 1.5;
+    context.stroke();
+
+    context.beginPath();
+    context.ellipse(vent.x, vent.groundY - 8, 12 + pulse * 2, 4 + pulse, 0, 0, Math.PI * 2);
+    context.fillStyle = "#09090b";
+    context.fill();
+    context.strokeStyle = `rgba(245, 103, 48, ${0.28 + pulse * 0.6})`;
+    context.lineWidth = 1.5;
+    context.stroke();
+
+    context.save();
+    context.globalCompositeOperation = "screen";
+    const core = context.createRadialGradient(vent.x, vent.groundY - 8, 0, vent.x, vent.groundY - 8, 13);
+    core.addColorStop(0, `rgba(255, 188, 94, ${0.24 + pulse * 0.68})`);
+    core.addColorStop(0.35, `rgba(255, 93, 38, ${0.13 + pulse * 0.55})`);
+    core.addColorStop(1, "rgba(255, 71, 29, 0)");
+    context.fillStyle = core;
+    context.fillRect(vent.x - 15, vent.groundY - 23, 30, 30);
+    context.restore();
+  });
+
+  ventCrust.forEach((fragment) => {
+    drawCrustedFragment(fragment);
+  });
+
+  ventParticles.forEach((particle) => {
+    const lifeRatio = particle.age / particle.life;
+    if (particle.kind === "steam") {
+      const opacity = (1 - lifeRatio) * 0.22;
+      context.fillStyle = `rgba(170, 155, 143, ${opacity})`;
+      context.beginPath();
+      context.ellipse(
+        particle.x,
+        particle.y,
+        particle.size * (0.55 + lifeRatio * 0.8),
+        particle.size * (0.4 + lifeRatio * 0.65),
+        0,
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
+      return;
+    }
+
+    const cooling = Math.min(1, lifeRatio * 1.5);
+    const red = Math.round(255 - cooling * 210);
+    const green = Math.round(146 - cooling * 110);
+    const blue = Math.round(62 - cooling * 42);
+    context.save();
+    context.shadowColor = `rgba(255, 105, 46, ${1 - cooling * 0.8})`;
+    context.shadowBlur = (1 - cooling * 0.8) * 11;
+    context.fillStyle = `rgb(${red} ${green} ${blue})`;
+    context.beginPath();
+    context.ellipse(
+      particle.x,
+      particle.y,
+      particle.size * (1 - lifeRatio * 0.2),
+      particle.size * 0.8,
+      particle.age * 4,
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+    context.restore();
+  });
+
+  if (ventParticles.length > 100) {
+    ventParticles.splice(0, ventParticles.length - 100);
+  }
+}
+
+function drawCrustedFragment(fragment) {
+  const size = fragment.size;
+  const glow = Math.max(0, 1 - fragment.age / 8);
+  const points = 6;
+
+  context.beginPath();
+  for (let index = 0; index <= points; index += 1) {
+    const angle = (index / points) * Math.PI * 2;
+    const variation = 0.72 + ((index * 7 + fragment.seed) % 5) * 0.07;
+    const x = fragment.x + Math.cos(angle) * size * variation;
+    const y = fragment.y + Math.sin(angle) * size * variation * 0.62;
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  }
+  context.closePath();
+  context.fillStyle = fragment.age < 1.4 ? "#493024" : "#1d1b1c";
+  context.fill();
+  context.strokeStyle = `rgba(232, 93, 47, ${glow * 0.72})`;
+  context.lineWidth = 1;
+  context.stroke();
 }
 
 function drawCaveProps(time) {
