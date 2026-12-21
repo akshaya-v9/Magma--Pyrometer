@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090a0d" />
+    <title>Into the Dark</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="game-header">
+        <p class="eyebrow">A small 2D horror game</p>
+        <h1>Into the Dark</h1>
+      </header>
+
+      <section class="game-frame" aria-label="Game area">
+        <canvas
+          id="game"
+          width="800"
+          height="450"
+          aria-label="Game canvas. Use the arrow keys or WASD to move."
+        >
+          Your browser does not support the HTML canvas element.
+        </canvas>
+        <p class="game-hint">Move with WASD or the arrow keys</p>
+      </section>
+    </main>
+  </body>
+</html>
