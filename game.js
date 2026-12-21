@@ -21,8 +21,44 @@ const fullCircle = Math.PI * 2;
 const playerRadius = 11;
 const gate = { x: 780, y: 384, open: false };
 const testVent = { x: 258, y: 386, groundY: 394, radius: 24, inspected: false };
-const levelTwo = { moved: false, scanned: false };
+const levelTwo = { moved: false, scanned: false, complete: false };
 let currentLevel = 1;
+const kilnTargets = [
+  {
+    id: "a",
+    name: "Kiln A",
+    lane: "Upper lane",
+    x: 710,
+    y: 330,
+    minimum: 620,
+    maximum: 640,
+    temperature: 705,
+    heat: 45,
+    integrity: 100,
+    ventOpen: false,
+    inspected: false,
+    stableTime: 0,
+    stabilized: false,
+    safetyTrip: false,
+  },
+  {
+    id: "b",
+    name: "Kiln B",
+    lane: "Lower lane",
+    x: 710,
+    y: 407,
+    minimum: 660,
+    maximum: 680,
+    temperature: 600,
+    heat: 20,
+    integrity: 100,
+    ventOpen: false,
+    inspected: false,
+    stableTime: 0,
+    stabilized: false,
+    safetyTrip: false,
+  },
+];
 const tutorial = {
   moved: false,
   scanned: false,
@@ -82,6 +118,8 @@ const kilnVentButton = document.querySelector("#kiln-vent");
 const kilnStateLabel = document.querySelector("#kiln-state");
 const coreIntegrityFill = document.querySelector("#core-integrity-fill");
 const coreIntegrityValue = document.querySelector("#core-integrity-value");
+const levelTwoKilnModule = document.querySelector("#level-two-kiln-module");
+const levelTwoKilnCards = [...document.querySelectorAll(".dual-kiln-target")];
 const thermalChallenge = document.querySelector("#thermal-challenge");
 const thermalChallengeKicker = document.querySelector("#thermal-challenge-kicker");
 const thermalChallengeTitle = document.querySelector("#thermal-challenge-title");
@@ -208,9 +246,20 @@ kilnHeatSlider.addEventListener("input", () => {
   updateTutorial();
 });
 kilnVentButton.addEventListener("click", toggleKilnVent);
+levelTwoKilnCards.forEach((card) => {
+  const target = kilnTargets.find((kilnTarget) => kilnTarget.id === card.dataset.kiln);
+  const heatSlider = card.querySelector(".dual-kiln-heat");
+  const ventButton = card.querySelector(".dual-kiln-vent");
+
+  heatSlider.addEventListener("input", () => {
+    target.heat = Number(heatSlider.value);
+  });
+  ventButton.addEventListener("click", () => toggleLevelTwoKilnVent(target));
+});
 renderColorMatch();
 renderKiln();
 renderThermalChallenge();
+renderLevelTwoKilns();
 
 function update(deltaTime) {
   let dx = 0;
@@ -240,7 +289,8 @@ function update(deltaTime) {
   const nextX = Math.max(54, Math.min(canvas.width - 54, player.x + (dx / length) * player.speed * deltaTime));
   if (!isPositionBlocked(nextX, player.y)) player.x = nextX;
 
-  const nextY = Math.max(270, Math.min(414, player.y + (dy / length) * player.speed * deltaTime));
+  const minimumY = currentLevel === 2 ? 285 : 270;
+  const nextY = Math.max(minimumY, Math.min(414, player.y + (dy / length) * player.speed * deltaTime));
   if (!isPositionBlocked(player.x, nextY)) player.y = nextY;
 
   player.moving = player.x !== previousX || player.y !== previousY;
@@ -263,6 +313,15 @@ function isPositionBlocked(x, y) {
 
   if (rockColliders.some(circleBlocked)) return true;
 
+  if (currentLevel === 2) {
+    const crossingLavaChannel = y > 344 && y < 397;
+    const onBasaltBridge = x >= 430 && x <= 530;
+    if (crossingLavaChannel && !onBasaltBridge) return true;
+    if (kilnTargets.some((target) => Math.hypot(x - target.x, y - target.y) < playerRadius + 14)) {
+      return true;
+    }
+  }
+
   return (
     !gate.open &&
     x + playerRadius > 744 &&
@@ -280,6 +339,15 @@ function updateInteractionTarget() {
     currentInteraction = gate.open
       ? { kind: "exit", label: "Enter Level 2" }
       : { kind: "locked-gate", label: "Exit sealed — calibration required" };
+  } else if (currentLevel === 2 && levelTwo.scanned) {
+    const target = kilnTargets.find(
+      (kilnTarget) =>
+        !kilnTarget.inspected &&
+        Math.hypot(player.x - kilnTarget.x, player.y - kilnTarget.y) <= 64,
+    );
+    currentInteraction = target
+      ? { kind: "kiln-target", target, label: `Inspect ${target.name}` }
+      : null;
   } else if (!testVent.inspected && ventDistance <= 64) {
     currentInteraction = {
       kind: "vent",
@@ -305,6 +373,12 @@ function interactWithObject() {
   if (currentInteraction.kind === "locked-gate") {
     showGameMessage("Exit sealed. Complete the vent scan, filament puzzles, and thermal challenges.");
     return;
+  }
+
+  if (currentInteraction.kind === "kiln-target") {
+    currentInteraction.target.inspected = true;
+    showGameMessage(`${currentInteraction.target.name} inspected. Regulate its core in the pyrometer.`);
+    renderLevelTwoKilns();
   }
 
   if (currentInteraction.kind === "vent") {
@@ -405,9 +479,24 @@ function updateLevelTwoObjective() {
   } else if (!levelTwo.scanned) {
     objectiveLabel.textContent = "Scan Fault Vent 02 with the pyrometer";
     testVentState.textContent = "READY TO SCAN";
+  } else if (!kilnTargets[0].inspected) {
+    objectiveLabel.textContent = "Use the upper lane to inspect Kiln A";
+    testVentState.textContent = "KILN A READY";
+  } else if (!kilnTargets[0].stabilized) {
+    objectiveLabel.textContent = "Stabilize Kiln A at 620–640°C";
+    testVentState.textContent = "KILN A ACTIVE";
+  } else if (!kilnTargets[1].inspected) {
+    objectiveLabel.textContent = "Cross the basalt bridge and inspect Kiln B";
+    testVentState.textContent = "KILN A STABLE";
+  } else if (!kilnTargets[1].stabilized) {
+    objectiveLabel.textContent = "Stabilize Kiln B at 660–680°C";
+    testVentState.textContent = "KILN B ACTIVE";
+  } else if (levelTwo.complete) {
+    objectiveLabel.textContent = "Level 2 complete — both kiln targets stable";
+    testVentState.textContent = "DUAL TARGETS STABLE";
   } else {
-    objectiveLabel.textContent = "Fault Vent 02 mapped — explore the chamber";
-    testVentState.textContent = "MAPPED";
+    objectiveLabel.textContent = "Hold both kiln targets in range";
+    testVentState.textContent = "REGULATING";
   }
 }
 
@@ -415,13 +504,28 @@ function transitionToLevelTwo() {
   currentLevel = 2;
   gate.open = false;
   player.x = 170;
-  player.y = 340;
+  player.y = 330;
   player.facing = 0;
   player.spotlightAngle = 0;
-  testVent.x = 700;
+  testVent.x = 480;
+  testVent.y = 330;
+  testVent.groundY = 340;
   testVent.inspected = false;
   levelTwo.moved = false;
   levelTwo.scanned = false;
+  levelTwo.complete = false;
+  kilnTargets[0].temperature = 705;
+  kilnTargets[0].heat = 45;
+  kilnTargets[1].temperature = 600;
+  kilnTargets[1].heat = 20;
+  kilnTargets.forEach((target) => {
+    target.integrity = 100;
+    target.ventOpen = false;
+    target.inspected = false;
+    target.stableTime = 0;
+    target.stabilized = false;
+    target.safetyTrip = false;
+  });
   basaltVents.forEach((vent) => {
     vent.x = testVent.x;
     vent.groundY = testVent.groundY;
@@ -435,6 +539,8 @@ function transitionToLevelTwo() {
   chapterName.textContent = "The faultline chamber";
   levelNumber.textContent = "02";
   newColorTargetButton.disabled = true;
+  kilnModule.hidden = true;
+  levelTwoKilnModule.hidden = false;
   stage.setAttribute("aria-label", "Level 2 faultline chamber");
   canvas.setAttribute(
     "aria-label",
@@ -449,6 +555,7 @@ function transitionToLevelTwo() {
   pyrometerPanel.scrollTop = 0;
   interactionPrompt.hidden = true;
   if (!pyrometerPanel.hidden) setPyrometerOpen(false);
+  renderLevelTwoKilns();
   updateInteractionTarget();
   updateLevelTwoObjective();
   showGameMessage("Level 2 — locate and scan Fault Vent 02.");
@@ -492,6 +599,7 @@ function togglePyrometerPower() {
   });
   renderColorMatch();
   renderThermalChallenge();
+  renderLevelTwoKilns();
 }
 
 function toggleKilnVent() {
@@ -503,6 +611,11 @@ function toggleKilnVent() {
 }
 
 function updateKiln(deltaTime) {
+  if (currentLevel === 2) {
+    updateLevelTwoKilns(deltaTime);
+    return;
+  }
+
   const heatFeed = kiln.safetyTrip ? 0 : kiln.heat * 0.09;
   const passiveCooling = (kiln.temperature - 300) * 0.007;
   const ventCooling = kiln.ventOpen || kiln.safetyTrip ? 2.4 : 0;
@@ -527,6 +640,127 @@ function updateKiln(deltaTime) {
   }
 
   renderKiln();
+}
+
+function toggleLevelTwoKilnVent(target) {
+  if (currentLevel !== 2 || !pyrometerPowered || !target.inspected || target.safetyTrip) return;
+  target.ventOpen = !target.ventOpen;
+  renderLevelTwoKilns();
+}
+
+function updateLevelTwoKilns(deltaTime) {
+  kilnTargets.forEach((target) => {
+    const heatFeed = target.safetyTrip ? 0 : target.heat * 0.09;
+    const passiveCooling = (target.temperature - 300) * 0.007;
+    const ventCooling = target.ventOpen || target.safetyTrip ? 2.4 : 0;
+    target.temperature = Math.max(
+      300,
+      Math.min(900, target.temperature + (heatFeed - passiveCooling - ventCooling) * deltaTime),
+    );
+
+    if (!target.safetyTrip && target.temperature >= 740) {
+      target.safetyTrip = true;
+      target.ventOpen = true;
+      showGameMessage(`${target.name.toUpperCase()} SAFETY TRIP — heat feed cut.`);
+    } else if (target.safetyTrip && target.temperature <= 650 && target.heat <= 30) {
+      target.safetyTrip = false;
+      target.ventOpen = false;
+    }
+
+    if (target.temperature > 720) {
+      target.integrity = Math.max(0, target.integrity - 1.5 * deltaTime);
+    } else if (target.temperature < 630) {
+      target.integrity = Math.min(100, target.integrity + 1.5 * deltaTime);
+    }
+
+    const inTargetRange =
+      target.inspected &&
+      !target.safetyTrip &&
+      target.temperature >= target.minimum &&
+      target.temperature <= target.maximum;
+    target.stableTime = inTargetRange ? Math.min(5, target.stableTime + deltaTime) : 0;
+    target.stabilized = target.stableTime >= 5;
+  });
+
+  const bothTargetsStable =
+    levelTwo.scanned && kilnTargets.every((target) => target.inspected && target.stabilized);
+  if (bothTargetsStable && !levelTwo.complete) {
+    levelTwo.complete = true;
+    showGameMessage("LEVEL 2 CLEAR — both kiln targets are stable.");
+  } else if (!bothTargetsStable) {
+    levelTwo.complete = false;
+  }
+
+  renderLevelTwoKilns();
+}
+
+function renderLevelTwoKilns() {
+  kilnTargets.forEach((target) => {
+    const card = levelTwoKilnCards.find((entry) => entry.dataset.kiln === target.id);
+    const temperatureLabel = card.querySelector(".dual-kiln-temperature-value");
+    const heatSlider = card.querySelector(".dual-kiln-heat");
+    const heatValue = card.querySelector(".dual-kiln-heat-value");
+    const integrityFill = card.querySelector(".dual-kiln-integrity-fill");
+    const integrityValue = card.querySelector(".dual-kiln-integrity-value");
+    const targetState = card.querySelector(".dual-kiln-target-state");
+    const ventButton = card.querySelector(".dual-kiln-vent");
+    const stateLabel = card.querySelector(".dual-kiln-state");
+    const temperature = Math.round(target.temperature);
+    const integrity = Math.round(target.integrity);
+    const status = !levelTwo.scanned
+      ? "SCAN FAULT VENT 02"
+      : !target.inspected
+        ? "INSPECT THIS TARGET IN ITS LANE"
+        : target.safetyTrip
+          ? "SAFETY TRIP · COOL TO 650°C"
+          : target.stabilized
+            ? `STABLE · ${temperature}°C`
+            : target.temperature < target.minimum
+              ? `TOO COLD · HEAT TO ${target.minimum}°C`
+              : target.temperature > target.maximum
+                ? `TOO HOT · COOL TO ${target.maximum}°C`
+                : `HOLDING ${target.stableTime.toFixed(1)} / 5.0 SEC`;
+
+    card.dataset.inspected = String(target.inspected);
+    card.dataset.stabilized = String(target.stabilized);
+    card.dataset.state = target.safetyTrip
+      ? "trip"
+      : target.stabilized
+        ? "stable"
+        : target.temperature < target.minimum
+          ? "cold"
+          : target.temperature > target.maximum
+            ? "hot"
+            : "holding";
+    temperatureLabel.textContent = String(temperature);
+    if (heatSlider.value !== String(target.heat)) heatSlider.value = String(target.heat);
+    heatSlider.disabled = !pyrometerPowered || !target.inspected;
+    heatValue.value = `${target.heat}%`;
+    heatValue.textContent = `${target.heat}%`;
+    integrityValue.textContent = `${integrity}%`;
+    integrityFill.style.width = `${integrity}%`;
+    targetState.textContent = status;
+    ventButton.disabled = !pyrometerPowered || !target.inspected || target.safetyTrip;
+    ventButton.setAttribute("aria-pressed", String(target.ventOpen));
+    ventButton.textContent = target.safetyTrip
+      ? "EMERGENCY VENT OPEN"
+      : target.ventOpen
+        ? "CLOSE VENT"
+        : "OPEN VENT";
+    stateLabel.textContent = !levelTwo.scanned
+      ? "LOCKED"
+      : !target.inspected
+        ? "UNSCANNED"
+        : target.safetyTrip
+          ? "SAFETY TRIP"
+          : target.stabilized
+            ? "STABLE"
+            : target.temperature < target.minimum
+              ? "TOO COLD"
+              : target.temperature > target.maximum
+                ? "TOO HOT"
+                : "HOLDING";
+  });
 }
 
 function renderKiln() {
@@ -832,18 +1066,124 @@ function drawCave(time) {
   drawLavaFissures(time);
   drawLava(time);
   drawPath();
+  if (currentLevel === 2) drawSplitVolcanicLanes(time);
   drawContainmentFloorMarkings();
   drawLavaIslands();
   drawPathFissures(time);
   drawBasaltVents(time);
-  drawCaveProps();
+  if (currentLevel === 1) drawCaveProps();
   if (currentLevel === 2) {
     context.fillStyle = "rgba(46, 26, 70, 0.16)";
     context.fillRect(0, 0, canvas.width, canvas.height);
+    drawLevelTwoKilnTargets(time);
   }
   drawSparks(time);
   drawPlayer(time);
   drawAtmosphere(time);
+}
+
+function drawSplitVolcanicLanes(time) {
+  context.save();
+
+  const channel = context.createLinearGradient(0, 354, 0, 390);
+  channel.addColorStop(0, "#8d3026");
+  channel.addColorStop(0.35, "#e65a34");
+  channel.addColorStop(1, "#4c1b19");
+  context.fillStyle = channel;
+  context.fillRect(0, 354, canvas.width, 36);
+
+  context.globalAlpha = 0.38;
+  context.strokeStyle = "#ffb56a";
+  context.lineWidth = 2;
+  for (let index = 0; index < 7; index += 1) {
+    const x = (index * 157 + (time / 40) % 157) % canvas.width;
+    const y = 361 + (index % 3) * 9;
+    context.beginPath();
+    context.ellipse(x, y, 13 + (index % 2) * 8, 2, 0, 0, Math.PI * 2);
+    context.stroke();
+  }
+  context.globalAlpha = 1;
+
+  context.fillStyle = "#211b1b";
+  context.fillRect(0, 336, canvas.width, 18);
+  context.strokeStyle = "rgba(203, 137, 89, 0.58)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(0, 337);
+  context.lineTo(canvas.width, 337);
+  context.stroke();
+
+  context.fillStyle = "#302a29";
+  context.beginPath();
+  context.moveTo(438, 341);
+  context.lineTo(522, 341);
+  context.lineTo(514, 400);
+  context.lineTo(446, 400);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "#8c6250";
+  context.lineWidth = 2;
+  context.stroke();
+
+  context.strokeStyle = "rgba(202, 164, 125, 0.32)";
+  context.lineWidth = 1;
+  for (let y = 350; y < 395; y += 11) {
+    context.beginPath();
+    context.moveTo(444, y);
+    context.lineTo(516, y - 2);
+    context.stroke();
+  }
+
+  context.fillStyle = "rgba(218, 172, 125, 0.62)";
+  context.font = "8px monospace";
+  context.fillText("UPPER LANE · KILN A", 18, 328);
+  context.fillText("BRIDGE", 458, 378);
+  context.fillText("LOWER LANE · KILN B", 18, 410);
+  context.restore();
+}
+
+function drawLevelTwoKilnTargets(time) {
+  kilnTargets.forEach((target) => {
+    const color = target.safetyTrip
+      ? "#ff6552"
+      : target.stabilized
+        ? "#a8d69c"
+        : target.temperature < target.minimum
+          ? "#72bde3"
+          : target.temperature > target.maximum
+            ? "#ef7850"
+            : "#f1b86d";
+    const pulse = 0.75 + Math.sin(time / 190 + target.x) * 0.15;
+    const glow = context.createRadialGradient(target.x, target.y - 12, 1, target.x, target.y - 12, 48);
+    glow.addColorStop(0, `${color}66`);
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    context.fillStyle = glow;
+    context.fillRect(target.x - 50, target.y - 62, 100, 92);
+
+    context.fillStyle = "rgba(4, 4, 6, 0.64)";
+    context.beginPath();
+    context.ellipse(target.x, target.y + 3, 25, 6, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#242426";
+    context.fillRect(target.x - 19, target.y - 25, 38, 26);
+    context.strokeStyle = "#80624d";
+    context.lineWidth = 2;
+    context.strokeRect(target.x - 19, target.y - 25, 38, 26);
+    context.fillStyle = "#101114";
+    context.fillRect(target.x - 12, target.y - 19, 24, 15);
+    context.globalAlpha = pulse;
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(target.x, target.y - 11, 5, 0, Math.PI * 2);
+    context.fill();
+    context.globalAlpha = 1;
+    context.fillStyle = "#e0c4a4";
+    context.font = "7px monospace";
+    context.fillText(target.name.toUpperCase(), target.x - 18, target.y - 31);
+    context.fillStyle = color;
+    context.font = "6px monospace";
+    context.fillText(`${target.minimum}-${target.maximum} C`, target.x - 21, target.y + 12);
+  });
 }
 
 function drawContainmentFixtures(time) {
@@ -901,10 +1241,17 @@ function drawContainmentFixtures(time) {
   context.strokeRect(670, 274, 70, 38);
   context.fillStyle = "#d2a176";
   context.font = "8px monospace";
-  context.fillText(currentLevel === 1 ? "VENT 01" : "FAULT VENT 02", 671, 287);
-  context.fillStyle = kiln.temperature >= 700 ? "#ef8060" : "#b9d19a";
+  context.fillText(currentLevel === 1 ? "VENT 01" : "DUAL KILN", 676, 287);
+  context.fillStyle =
+    currentLevel === 1
+      ? kiln.temperature >= 700 ? "#ef8060" : "#b9d19a"
+      : "#b9d19a";
   context.font = "10px monospace";
-  context.fillText(`${Math.round(kiln.temperature)} C`, 676, 303);
+  context.fillText(
+    currentLevel === 1 ? `${Math.round(kiln.temperature)} C` : "A+B LINKED",
+    676,
+    303,
+  );
   context.fillStyle = `rgba(245, 139, 72, ${0.5 + Math.sin(time / 240) * 0.25})`;
   context.beginPath();
   context.arc(730, 324, 3, 0, Math.PI * 2);
@@ -928,7 +1275,7 @@ function drawContainmentFloorMarkings() {
   context.fillText(
     currentLevel === 1 ? "TEST ZONE 01" : "FAULT ZONE 02",
     testVent.x - 39,
-    testVent.groundY + 27,
+    currentLevel === 1 ? testVent.groundY + 27 : testVent.groundY - 12,
   );
   context.restore();
 }
@@ -1405,7 +1752,7 @@ function drawPath() {
 }
 
 function drawPathFissures(time) {
-  const cracks = [[testVent.x - 26, 393]];
+  const cracks = [[testVent.x - 26, currentLevel === 1 ? 393 : 356]];
 
   cracks.forEach(([x, y], index) => {
     const pulse = 0.5 + (Math.sin(time / 240 + index * 2) + 1) * 0.2;

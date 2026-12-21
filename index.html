@@ -109,67 +109,69 @@
             <span class="temperature-value"><strong id="pyrometer-reading">---</strong><span>°C</span></span>
           </div>
 
-          <div class="target-color-card">
-            <span class="target-color-copy">
-              <span class="instrument-kicker">FILAMENT ALIGNMENT</span>
-              <strong id="target-color-name">PUZZLE 1 / 3</strong>
-            </span>
-            <span class="puzzle-progress" id="puzzle-progress" aria-label="Puzzle 1 of 3">01</span>
-            <button class="new-target-button" id="new-color-target" type="button">RESET</button>
-          </div>
+          <section class="filament-puzzle-module" id="filament-puzzle-module" aria-label="Filament alignment puzzles">
+            <div class="target-color-card">
+              <span class="target-color-copy">
+                <span class="instrument-kicker">FILAMENT ALIGNMENT</span>
+                <strong id="target-color-name">PUZZLE 1 / 3</strong>
+              </span>
+              <span class="puzzle-progress" id="puzzle-progress" aria-label="Puzzle 1 of 3">01</span>
+              <button class="new-target-button" id="new-color-target" type="button">RESET</button>
+            </div>
 
-          <ol class="alignment-target-array" aria-label="Target colors for each filament">
-            <li class="alignment-target" data-level="1">
-              <span class="alignment-target-index">I</span>
-              <span class="alignment-target-glass"></span>
-            </li>
-            <li class="alignment-target" data-level="2">
-              <span class="alignment-target-index">II</span>
-              <span class="alignment-target-glass"></span>
-            </li>
-            <li class="alignment-target" data-level="3">
-              <span class="alignment-target-index">III</span>
-              <span class="alignment-target-glass"></span>
-            </li>
-            <li class="alignment-target" data-level="4">
-              <span class="alignment-target-index">IV</span>
-              <span class="alignment-target-glass"></span>
-            </li>
-          </ol>
-          <ol class="filament-array" aria-label="Choose a color for each of the four filaments">
-            <li class="filament" data-level="1" aria-label="Filament I">
-              <button class="filament-control" type="button" aria-label="Filament I color">
-                <span class="filament-glass"></span>
-                <span class="filament-name">I</span>
-                <span class="filament-color-name">EMBER</span>
-              </button>
-            </li>
-            <li class="filament" data-level="2" aria-label="Filament II">
-              <button class="filament-control" type="button" aria-label="Filament II color">
-                <span class="filament-glass"></span>
-                <span class="filament-name">II</span>
-                <span class="filament-color-name">CINDER</span>
-              </button>
-            </li>
-            <li class="filament" data-level="3" aria-label="Filament III">
-              <button class="filament-control" type="button" aria-label="Filament III color">
-                <span class="filament-glass"></span>
-                <span class="filament-name">III</span>
-                <span class="filament-color-name">GAS</span>
-              </button>
-            </li>
-            <li class="filament" data-level="4" aria-label="Filament IV">
-              <button class="filament-control" type="button" aria-label="Filament IV color">
-                <span class="filament-glass"></span>
-                <span class="filament-name">IV</span>
-                <span class="filament-color-name">MAGMA</span>
-              </button>
-            </li>
-          </ol>
-          <p class="filament-instructions">Match each filament to the target directly above it.</p>
-          <p class="color-match-status" id="color-match-status" role="status" aria-live="polite">
-            ALIGN ALL FOUR FILAMENTS
-          </p>
+            <ol class="alignment-target-array" aria-label="Target colors for each filament">
+              <li class="alignment-target" data-level="1">
+                <span class="alignment-target-index">I</span>
+                <span class="alignment-target-glass"></span>
+              </li>
+              <li class="alignment-target" data-level="2">
+                <span class="alignment-target-index">II</span>
+                <span class="alignment-target-glass"></span>
+              </li>
+              <li class="alignment-target" data-level="3">
+                <span class="alignment-target-index">III</span>
+                <span class="alignment-target-glass"></span>
+              </li>
+              <li class="alignment-target" data-level="4">
+                <span class="alignment-target-index">IV</span>
+                <span class="alignment-target-glass"></span>
+              </li>
+            </ol>
+            <ol class="filament-array" aria-label="Choose a color for each of the four filaments">
+              <li class="filament" data-level="1" aria-label="Filament I">
+                <button class="filament-control" type="button" aria-label="Filament I color">
+                  <span class="filament-glass"></span>
+                  <span class="filament-name">I</span>
+                  <span class="filament-color-name">EMBER</span>
+                </button>
+              </li>
+              <li class="filament" data-level="2" aria-label="Filament II">
+                <button class="filament-control" type="button" aria-label="Filament II color">
+                  <span class="filament-glass"></span>
+                  <span class="filament-name">II</span>
+                  <span class="filament-color-name">CINDER</span>
+                </button>
+              </li>
+              <li class="filament" data-level="3" aria-label="Filament III">
+                <button class="filament-control" type="button" aria-label="Filament III color">
+                  <span class="filament-glass"></span>
+                  <span class="filament-name">III</span>
+                  <span class="filament-color-name">GAS</span>
+                </button>
+              </li>
+              <li class="filament" data-level="4" aria-label="Filament IV">
+                <button class="filament-control" type="button" aria-label="Filament IV color">
+                  <span class="filament-glass"></span>
+                  <span class="filament-name">IV</span>
+                  <span class="filament-color-name">MAGMA</span>
+                </button>
+              </li>
+            </ol>
+            <p class="filament-instructions">Match each filament to the target directly above it.</p>
+            <p class="color-match-status" id="color-match-status" role="status" aria-live="polite">
+              ALIGN ALL FOUR FILAMENTS
+            </p>
+          </section>
 
           <div class="pyrometer-actions">
             <button
@@ -240,6 +242,65 @@
               </button>
               <span class="kiln-state" id="kiln-state" role="status">STABLE</span>
             </div>
+          </section>
+          <section
+            class="dual-kiln-module"
+            id="level-two-kiln-module"
+            aria-labelledby="level-two-kiln-title"
+            hidden
+          >
+            <header class="dual-kiln-module-heading">
+              <span class="instrument-kicker">LEVEL 2 · SPLIT-LANE REGULATOR</span>
+              <strong id="level-two-kiln-title">TWO KILN TARGETS</strong>
+            </header>
+            <section class="dual-kiln-target" data-kiln="a" aria-labelledby="kiln-a-title">
+              <div class="dual-kiln-heading">
+                <span>
+                  <span class="instrument-kicker">UPPER LANE · KILN A</span>
+                  <strong id="kiln-a-title">TARGET 620–640°C</strong>
+                </span>
+                <span class="dual-kiln-temperature"><strong class="dual-kiln-temperature-value">705</strong>°C</span>
+              </div>
+              <span class="dual-kiln-target-state">INSPECT TARGET IN ROOM</span>
+              <label class="heat-control">
+                <span>HEAT FEED</span>
+                <output class="dual-kiln-heat-value">45%</output>
+              </label>
+              <input class="heat-slider dual-kiln-heat" type="range" min="0" max="100" value="45" aria-label="Kiln A heat feed" disabled />
+              <div class="core-integrity">
+                <span>CORE INTEGRITY</span>
+                <span class="integrity-track"><span class="dual-kiln-integrity-fill"></span></span>
+                <strong class="dual-kiln-integrity-value">100%</strong>
+              </div>
+              <div class="kiln-footer">
+                <button class="instrument-button vent-button dual-kiln-vent" type="button" aria-pressed="false" disabled>OPEN VENT</button>
+                <span class="kiln-state dual-kiln-state">UNSCANNED</span>
+              </div>
+            </section>
+            <section class="dual-kiln-target" data-kiln="b" aria-labelledby="kiln-b-title">
+              <div class="dual-kiln-heading">
+                <span>
+                  <span class="instrument-kicker">LOWER LANE · KILN B</span>
+                  <strong id="kiln-b-title">TARGET 660–680°C</strong>
+                </span>
+                <span class="dual-kiln-temperature"><strong class="dual-kiln-temperature-value">600</strong>°C</span>
+              </div>
+              <span class="dual-kiln-target-state">INSPECT TARGET IN ROOM</span>
+              <label class="heat-control">
+                <span>HEAT FEED</span>
+                <output class="dual-kiln-heat-value">20%</output>
+              </label>
+              <input class="heat-slider dual-kiln-heat" type="range" min="0" max="100" value="20" aria-label="Kiln B heat feed" disabled />
+              <div class="core-integrity">
+                <span>CORE INTEGRITY</span>
+                <span class="integrity-track"><span class="dual-kiln-integrity-fill"></span></span>
+                <strong class="dual-kiln-integrity-value">100%</strong>
+              </div>
+              <div class="kiln-footer">
+                <button class="instrument-button vent-button dual-kiln-vent" type="button" aria-pressed="false" disabled>OPEN VENT</button>
+                <span class="kiln-state dual-kiln-state">UNSCANNED</span>
+              </div>
+            </section>
           </section>
         </aside>
       </section>
