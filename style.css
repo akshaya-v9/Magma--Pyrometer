@@ -841,7 +841,7 @@ canvas {
 .objective-card,
 .lantern-card,
 .location-card,
-.relic-card {
+.vent-status-card {
   border: 1px solid rgb(226 175 132 / 16%);
   background: linear-gradient(135deg, rgb(22 17 15 / 88%), rgb(19 15 13 / 72%));
   box-shadow: 0 8px 26px rgb(0 0 0 / 20%);
@@ -940,7 +940,7 @@ canvas {
   font-size: 0.85rem;
 }
 
-.relic-card {
+.vent-status-card {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -948,24 +948,16 @@ canvas {
   border-radius: 3px;
 }
 
-.relic-glyph {
+.vent-status-icon {
   color: #d88a5d;
   font-size: 1rem;
 }
 
-.relic-card strong {
-  color: #eee0d1;
+.vent-status-card strong {
+  color: #a9c897;
   font-family: "DM Mono", monospace;
   font-size: 0.75rem;
   font-weight: 400;
-}
-
-.relic-card strong span {
-  color: #98877a;
-}
-
-#relic-count {
-  color: #eee0d1;
 }
 
 .game-footer {
@@ -1131,7 +1123,7 @@ kbd {
   }
 
   .location-card,
-  .relic-card {
+  .vent-status-card {
     gap: 6px;
     padding: 7px 8px;
   }
@@ -1178,7 +1170,7 @@ kbd {
     font-size: 0.65rem;
   }
 
-  .relic-card .hud-label {
+  .vent-status-card .hud-label {
     display: none;
   }
 

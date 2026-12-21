@@ -19,13 +19,15 @@ const movementKeys = new Set([
 const spotlightKeys = new Set(["q", "r"]);
 const fullCircle = Math.PI * 2;
 const playerRadius = 11;
-const relics = [
-  { x: 326, y: 390, scale: 0.8, collected: false },
-  { x: 729, y: 386, scale: 0.58, collected: false },
-  { x: 650, y: 386, scale: 0.62, collected: false },
-];
-const mineCart = { x: 518, y: 380, radius: 25, inspected: false };
 const gate = { x: 780, y: 384, open: false };
+const testVent = { x: 258, y: 386, groundY: 394, radius: 24, inspected: false };
+const tutorial = {
+  moved: false,
+  scanned: false,
+  heatReduced: false,
+  ventOpened: false,
+  complete: false,
+};
 const rockColliders = [
   { x: 107, y: 379, radius: 21 },
   { x: 376, y: 381, radius: 16 },
@@ -42,8 +44,8 @@ const player = {
   moving: false,
   walkTime: 0,
 };
-const relicCountLabel = document.querySelector("#relic-count");
 const objectiveLabel = document.querySelector("#objective-text");
+const testVentState = document.querySelector("#test-vent-state");
 const interactionPrompt = document.querySelector("#interaction-prompt");
 const interactionLabel = document.querySelector("#interaction-label");
 const gameMessage = document.querySelector("#game-message");
@@ -99,9 +101,7 @@ const sparks = Array.from({ length: 34 }, (_, index) => ({
 }));
 
 const basaltVents = [
-  { x: 258, groundY: 394, interval: 5.2, nextBurst: 1.3, pulse: 0, emission: 0 },
-  { x: 448, groundY: 391, interval: 6.1, nextBurst: 3.4, pulse: 0, emission: 0 },
-  { x: 842, groundY: 394, interval: 5.7, nextBurst: 4.8, pulse: 0, emission: 0 },
+  { x: testVent.x, groundY: 394, interval: 8.5, nextBurst: 3.2, pulse: 0, emission: 0 },
 ];
 const ventParticles = [];
 const ventCrust = [];
@@ -160,6 +160,7 @@ kilnHeatSlider.addEventListener("input", () => {
   kiln.heat = Number(kilnHeatSlider.value);
   kilnHeatValue.value = `${kiln.heat}%`;
   kilnHeatValue.textContent = `${kiln.heat}%`;
+  updateTutorial();
 });
 kilnVentButton.addEventListener("click", toggleKilnVent);
 renderColorMatch();
@@ -197,10 +198,14 @@ function update(deltaTime) {
   if (!isPositionBlocked(player.x, nextY)) player.y = nextY;
 
   player.moving = player.x !== previousX || player.y !== previousY;
-  if (player.moving) player.walkTime += deltaTime * 10;
+  if (player.moving) {
+    player.walkTime += deltaTime * 10;
+    tutorial.moved = true;
+  }
   updateInteractionTarget();
   updateKiln(deltaTime);
   updateBasaltVents(deltaTime);
+  updateTutorial();
 }
 
 function isPositionBlocked(x, y) {
@@ -208,10 +213,6 @@ function isPositionBlocked(x, y) {
     Math.hypot(x - object.x, y - object.y) < playerRadius + object.radius;
 
   if (rockColliders.some(circleBlocked)) return true;
-  if (circleBlocked(mineCart)) return true;
-  if (relics.some((relic) => !relic.collected && circleBlocked({ ...relic, radius: 11 }))) {
-    return true;
-  }
 
   return (
     !gate.open &&
@@ -223,82 +224,73 @@ function isPositionBlocked(x, y) {
 }
 
 function updateInteractionTarget() {
-  const targets = relics
-    .map((relic, index) => ({
-      kind: "relic",
-      object: relic,
-      key: `relic-${index}`,
-      label: "Collect the glowing relic",
-    }))
-    .filter((target) => !target.object.collected);
+  const ventDistance = Math.hypot(player.x - testVent.x, player.y - testVent.y);
+  currentInteraction =
+    !testVent.inspected && ventDistance <= 64
+      ? { kind: "vent", object: testVent, label: "Inspect the test vent" }
+      : null;
 
-  if (!mineCart.inspected) {
-    targets.push({
-      kind: "cart",
-      object: mineCart,
-      key: "mine-cart",
-      label: "Inspect the abandoned mine cart",
-    });
-  }
-
-  targets.push({
-    kind: "gate",
-    object: gate,
-    key: "obsidian-gate",
-    label: gate.open
-      ? "Enter the obsidian gate"
-      : relics.every((relic) => relic.collected)
-        ? "Open the obsidian gate"
-        : "Inspect the sealed obsidian gate",
-  });
-
-  let nearest = null;
-  let nearestDistance = 64;
-
-  targets.forEach((target) => {
-    const distance = Math.hypot(player.x - target.object.x, player.y - target.object.y);
-    if (distance <= nearestDistance) {
-      nearest = target;
-      nearestDistance = distance;
-    }
-  });
-
-  currentInteraction = nearest;
-  interactionPrompt.hidden = !nearest;
-  if (nearest) interactionLabel.textContent = nearest.label;
-
-  const count = relics.filter((relic) => relic.collected).length;
-  relicCountLabel.textContent = String(count);
-  objectiveLabel.textContent = gate.open
-    ? "Descend through the open gate"
-    : count === relics.length
-      ? "Return to the obsidian gate"
-      : "Find the obsidian gate";
+  interactionPrompt.hidden = !currentInteraction;
+  if (currentInteraction) interactionLabel.textContent = currentInteraction.label;
 }
 
 function interactWithObject() {
   if (!currentInteraction) return;
 
-  if (currentInteraction.kind === "relic") {
-    currentInteraction.object.collected = true;
-    const count = relics.filter((relic) => relic.collected).length;
-    showGameMessage(`Relic recovered — ${count} of ${relics.length}.`);
-  } else if (currentInteraction.kind === "cart") {
-    mineCart.inspected = true;
-    showGameMessage("The mine cart is still warm. Something was here recently.");
-  } else if (currentInteraction.kind === "gate") {
-    const count = relics.filter((relic) => relic.collected).length;
-    if (gate.open) {
-      showGameMessage("The passage descends into the darkness.");
-    } else if (count < relics.length) {
-      showGameMessage(`The gate is sealed. Find all ${relics.length} relics.`);
-    } else {
-      gate.open = true;
-      showGameMessage("The obsidian gate groans open.");
-    }
+  if (currentInteraction.kind === "vent") {
+    testVent.inspected = true;
+    showGameMessage("Test vent ready. Open the pyrometer and scan the marked vent.");
   }
 
   updateInteractionTarget();
+  updateTutorial();
+}
+
+function updateTutorial() {
+  tutorial.heatReduced = kiln.heat <= 30;
+
+  if (
+    !tutorial.complete &&
+    tutorial.scanned &&
+    tutorial.heatReduced &&
+    tutorial.ventOpened &&
+    kiln.ventOpen &&
+    kiln.temperature < 700 &&
+    !kiln.safetyTrip
+  ) {
+    tutorial.complete = true;
+    gate.open = true;
+    showGameMessage("Level 1 complete — the test chamber is calibrated.");
+  }
+
+  if (tutorial.complete) {
+    objectiveLabel.textContent = "Level 1 complete — chamber calibrated";
+    testVentState.textContent = "CALIBRATED";
+  } else if (!tutorial.moved) {
+    objectiveLabel.textContent = "Move to the marked test vent";
+    testVentState.textContent = "READY";
+  } else if (!testVent.inspected) {
+    objectiveLabel.textContent = "Press E to inspect the test vent";
+    testVentState.textContent = "READY";
+  } else if (!tutorial.scanned) {
+    objectiveLabel.textContent = "Open pyrometer (P) and scan Vent 01";
+    testVentState.textContent = "AWAITING SCAN";
+  } else if (!tutorial.heatReduced) {
+    objectiveLabel.textContent = "Lower the heat feed to 30% or less";
+    testVentState.textContent = "HOT";
+  } else if (kiln.safetyTrip) {
+    objectiveLabel.textContent = "Safety trip active — cool the fragile core";
+    testVentState.textContent = "SAFETY TRIP";
+  } else if (!tutorial.ventOpened || !kiln.ventOpen) {
+    objectiveLabel.textContent = "Open the cooling vent";
+    testVentState.textContent = kiln.temperature >= 700 ? "HOT" : "STABLE";
+  } else if (kiln.temperature >= 700) {
+    objectiveLabel.textContent = "Cool the core below 700°C";
+    testVentState.textContent = "HOT";
+  } else {
+    objectiveLabel.textContent = "Core stable — calibration ready";
+    testVentState.textContent = "STABLE";
+  }
 }
 
 function showGameMessage(message) {
@@ -343,7 +335,9 @@ function togglePyrometerPower() {
 function toggleKilnVent() {
   if (!pyrometerPowered || kiln.safetyTrip) return;
   kiln.ventOpen = !kiln.ventOpen;
+  if (kiln.ventOpen) tutorial.ventOpened = true;
   renderKiln();
+  updateTutorial();
 }
 
 function updateKiln(deltaTime) {
@@ -466,14 +460,18 @@ function renderColorMatch() {
 function scanBasaltCrust() {
   if (!pyrometerPowered) return;
 
+  const ventDistance = Math.hypot(player.x - testVent.x, player.y - testVent.y);
+  if (!tutorial.moved || !testVent.inspected || ventDistance > 180) {
+    pyrometerStatus.textContent = !tutorial.moved
+      ? "MOVE TO THE MARKED TEST VENT"
+      : !testVent.inspected
+        ? "INSPECT VENT WITH E BEFORE SCANNING"
+        : "MOVE CLOSER TO THE TEST VENT";
+    return;
+  }
+
   const heatSources = [
-    { x: 184, y: 352, temperature: 1080, radius: 155 },
-    { x: 486, y: 332, temperature: 1160, radius: 175 },
-    { x: 692, y: 362, temperature: 990, radius: 150 },
-    { x: 858, y: 340, temperature: 1040, radius: 155 },
-    { x: 245, y: 465, temperature: 1190, radius: 160 },
-    { x: 520, y: 465, temperature: 1280, radius: 170 },
-    { x: 750, y: 465, temperature: 1210, radius: 165 },
+    { x: testVent.x, y: testVent.y, temperature: 980, radius: 170 },
   ];
 
   const ambientTemperature = 310;
@@ -487,6 +485,7 @@ function scanBasaltCrust() {
   const roundedTemperature = Math.round(measuredTemperature / 5) * 5;
 
   pyrometerReading.textContent = String(roundedTemperature);
+  tutorial.scanned = true;
   pyrometerStatus.textContent = roundedTemperature >= 1000
     ? "DANGER · EXTREME CRUST HEAT"
     : roundedTemperature >= 700
@@ -497,6 +496,7 @@ function scanBasaltCrust() {
     const active = roundedTemperature >= thresholds[index];
     filament.dataset.lit = String(active);
   });
+  updateTutorial();
 }
 
 function drawCave(time) {
@@ -516,19 +516,104 @@ function drawCave(time) {
 
   drawCeiling();
   drawBackWall();
+  drawContainmentFixtures(time);
   drawHangingChain();
   drawRockColumns();
   drawStalagmites();
   drawLavaFissures(time);
   drawLava(time);
   drawPath();
+  drawContainmentFloorMarkings();
   drawLavaIslands();
   drawPathFissures(time);
   drawBasaltVents(time);
-  drawCaveProps(time);
+  drawCaveProps();
   drawSparks(time);
   drawPlayer(time);
   drawAtmosphere(time);
+}
+
+function drawContainmentFixtures(time) {
+  context.save();
+
+  const supportXs = [76, 336, 624, 884];
+  supportXs.forEach((x, index) => {
+    const support = context.createLinearGradient(x, 0, x + 17, 0);
+    support.addColorStop(0, "#171819");
+    support.addColorStop(0.5, "#4a4038");
+    support.addColorStop(1, "#171819");
+    context.fillStyle = support;
+    context.fillRect(x, 174, 13, 214);
+
+    context.strokeStyle = "rgba(201, 140, 91, 0.3)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(x + 2, 185);
+    context.lineTo(x + 2, 374);
+    context.stroke();
+
+    const lampPulse = 0.45 + Math.sin(time / 300 + index * 2) * 0.18;
+    context.fillStyle = `rgba(242, 123, 61, ${lampPulse})`;
+    context.fillRect(x + 4, 223, 5, 3);
+    context.fillRect(x + 4, 362, 5, 3);
+  });
+
+  context.strokeStyle = "#403b36";
+  context.lineWidth = 8;
+  context.beginPath();
+  context.moveTo(80, 196);
+  context.lineTo(880, 196);
+  context.moveTo(88, 229);
+  context.lineTo(872, 229);
+  context.stroke();
+
+  context.strokeStyle = "rgba(193, 139, 94, 0.35)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(80, 191);
+  context.lineTo(880, 191);
+  context.moveTo(88, 224);
+  context.lineTo(872, 224);
+  context.stroke();
+
+  context.fillStyle = "#211d1b";
+  context.fillRect(660, 264, 90, 72);
+  context.strokeStyle = "#6b5947";
+  context.lineWidth = 2;
+  context.strokeRect(660, 264, 90, 72);
+  context.fillStyle = "#131516";
+  context.fillRect(670, 274, 70, 38);
+  context.strokeStyle = "rgba(199, 144, 96, 0.52)";
+  context.lineWidth = 1;
+  context.strokeRect(670, 274, 70, 38);
+  context.fillStyle = "#d2a176";
+  context.font = "8px monospace";
+  context.fillText("VENT 01", 676, 287);
+  context.fillStyle = kiln.temperature >= 700 ? "#ef8060" : "#b9d19a";
+  context.font = "10px monospace";
+  context.fillText(`${Math.round(kiln.temperature)} C`, 676, 303);
+  context.fillStyle = `rgba(245, 139, 72, ${0.5 + Math.sin(time / 240) * 0.25})`;
+  context.beginPath();
+  context.arc(730, 324, 3, 0, Math.PI * 2);
+  context.fill();
+
+  context.restore();
+}
+
+function drawContainmentFloorMarkings() {
+  context.save();
+  context.setLineDash([7, 6]);
+  context.strokeStyle = "rgba(221, 165, 99, 0.48)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.ellipse(testVent.x, testVent.groundY + 1, 52, 16, 0, 0, Math.PI * 2);
+  context.stroke();
+  context.setLineDash([]);
+
+  context.fillStyle = "rgba(197, 138, 82, 0.42)";
+  context.font = "8px monospace";
+  context.fillText("TEST ZONE 01", testVent.x - 39, testVent.groundY + 27);
+  context.restore();
 }
 
 function drawCeiling() {
@@ -832,12 +917,7 @@ function drawStalagmites() {
 }
 
 function drawLavaFissures(time) {
-  const fissures = [
-    [184, 329, 0.65],
-    [486, 309, 0.85],
-    [692, 339, 0.58],
-    [858, 317, 0.72],
-  ];
+  const fissures = [[testVent.x, 356, 0.8]];
 
   fissures.forEach(([x, y, intensity], index) => {
     const flicker = 0.82 + Math.sin(time / 180 + index * 2) * 0.12;
@@ -911,13 +991,7 @@ function drawLava(time) {
 }
 
 function drawLavaIslands() {
-  const islands = [
-    [92, 495, 82, 44],
-    [275, 487, 76, 52],
-    [480, 499, 104, 41],
-    [710, 490, 91, 49],
-    [895, 500, 94, 40],
-  ];
+  const islands = [[520, 495, 184, 45]];
 
   islands.forEach(([x, y, width, height], index) => {
     context.beginPath();
@@ -1014,11 +1088,7 @@ function drawPath() {
 }
 
 function drawPathFissures(time) {
-  const cracks = [
-    [235, 396],
-    [676, 393],
-    [824, 398],
-  ];
+  const cracks = [[testVent.x - 26, 393]];
 
   cracks.forEach(([x, y], index) => {
     const pulse = 0.5 + (Math.sin(time / 240 + index * 2) + 1) * 0.2;
@@ -1222,13 +1292,44 @@ function drawCrustedFragment(fragment) {
   context.stroke();
 }
 
-function drawCaveProps(time) {
-  relics.forEach((relic, index) => {
-    if (!relic.collected) {
-      drawCrystalCluster(relic.x, relic.y, relic.scale, time + index * 900);
-    }
-  });
-  drawAbandonedMineCart();
+function drawCaveProps() {
+  const x = 706;
+  const y = 386;
+
+  context.fillStyle = "rgba(5, 5, 6, 0.6)";
+  context.beginPath();
+  context.ellipse(x, y + 5, 34, 7, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#272728";
+  context.fillRect(x - 24, y - 25, 48, 25);
+  context.strokeStyle = "#7b6149";
+  context.lineWidth = 2;
+  context.strokeRect(x - 24, y - 25, 48, 25);
+
+  context.fillStyle = "#121516";
+  context.fillRect(x - 18, y - 20, 36, 13);
+  context.fillStyle = "#c29b70";
+  context.font = "6px monospace";
+  context.fillText("PYROMETER", x - 16, y - 12);
+
+  context.strokeStyle = "#a37c55";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(x, y - 32, 8, Math.PI, Math.PI * 2);
+  context.lineTo(x + 8, y - 25);
+  context.moveTo(x, y - 32);
+  context.lineTo(x + 4, y - 37);
+  context.stroke();
+
+  context.fillStyle = "#ed9855";
+  context.beginPath();
+  context.arc(x + 4, y - 37, 1.5, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#4a4038";
+  context.fillRect(x - 19, y, 5, 9);
+  context.fillRect(x + 14, y, 5, 9);
 }
 
 function drawCrystalCluster(x, y, scale, time) {
