@@ -55,6 +55,14 @@ const targetColorName = document.querySelector("#target-color-name");
 const targetColorSwatch = document.querySelector("#target-color-swatch");
 const newColorTargetButton = document.querySelector("#new-color-target");
 const colorMatchStatus = document.querySelector("#color-match-status");
+const kilnModule = document.querySelector(".kiln-module");
+const kilnTemperatureLabel = document.querySelector("#kiln-temperature");
+const kilnHeatSlider = document.querySelector("#kiln-heat");
+const kilnHeatValue = document.querySelector("#kiln-heat-value");
+const kilnVentButton = document.querySelector("#kiln-vent");
+const kilnStateLabel = document.querySelector("#kiln-state");
+const coreIntegrityFill = document.querySelector("#core-integrity-fill");
+const coreIntegrityValue = document.querySelector("#core-integrity-value");
 const filamentColors = [
   { name: "EMBER", color: "#ff744f", glow: "rgba(255, 116, 79, 0.6)" },
   { name: "GOLD", color: "#ffc05c", glow: "rgba(255, 192, 92, 0.6)" },
@@ -68,6 +76,13 @@ let currentInteraction = null;
 let messageTimeout;
 let pyrometerPowered = true;
 let targetColorIndex = Math.floor(Math.random() * filamentColors.length);
+const kiln = {
+  temperature: 650,
+  heat: Number(kilnHeatSlider.value),
+  integrity: 100,
+  ventOpen: false,
+  safetyTrip: false,
+};
 
 const sparks = Array.from({ length: 34 }, (_, index) => ({
   x: (index * 173 + 47) % canvas.width,
@@ -84,6 +99,14 @@ const grain = Array.from({ length: 110 }, (_, index) => ({
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  if (
+    event.target instanceof HTMLInputElement &&
+    event.target.type === "range" &&
+    key.startsWith("arrow")
+  ) {
+    return;
+  }
+
   if (key === "p") {
     event.preventDefault();
     togglePyrometer();
@@ -117,7 +140,14 @@ newColorTargetButton.addEventListener("click", startNewColorMatch);
 filamentControls.forEach((control, index) => {
   control.addEventListener("click", () => cycleFilamentColor(index));
 });
+kilnHeatSlider.addEventListener("input", () => {
+  kiln.heat = Number(kilnHeatSlider.value);
+  kilnHeatValue.value = `${kiln.heat}%`;
+  kilnHeatValue.textContent = `${kiln.heat}%`;
+});
+kilnVentButton.addEventListener("click", toggleKilnVent);
 renderColorMatch();
+renderKiln();
 
 function update(deltaTime) {
   let dx = 0;
@@ -145,6 +175,7 @@ function update(deltaTime) {
   player.moving = player.x !== previousX || player.y !== previousY;
   if (player.moving) player.walkTime += deltaTime * 10;
   updateInteractionTarget();
+  updateKiln(deltaTime);
 }
 
 function isPositionBlocked(x, y) {
@@ -272,6 +303,8 @@ function togglePyrometerPower() {
   pyrometerPower.setAttribute("aria-pressed", String(pyrometerPowered));
   pyrometerScan.disabled = !pyrometerPowered;
   newColorTargetButton.disabled = !pyrometerPowered;
+  kilnHeatSlider.disabled = !pyrometerPowered;
+  kilnVentButton.disabled = !pyrometerPowered || kiln.safetyTrip;
   filamentControls.forEach((control) => {
     control.disabled = !pyrometerPowered;
   });
@@ -280,6 +313,77 @@ function togglePyrometerPower() {
   filamentIndicators.forEach((filament) => {
     filament.dataset.lit = "false";
   });
+}
+
+function toggleKilnVent() {
+  if (!pyrometerPowered || kiln.safetyTrip) return;
+  kiln.ventOpen = !kiln.ventOpen;
+  renderKiln();
+}
+
+function updateKiln(deltaTime) {
+  const heatFeed = kiln.safetyTrip ? 0 : kiln.heat * 0.09;
+  const passiveCooling = (kiln.temperature - 300) * 0.007;
+  const ventCooling = kiln.ventOpen || kiln.safetyTrip ? 2.4 : 0;
+  kiln.temperature = Math.max(
+    300,
+    Math.min(900, kiln.temperature + (heatFeed - passiveCooling - ventCooling) * deltaTime),
+  );
+
+  if (!kiln.safetyTrip && kiln.temperature >= 740) {
+    kiln.safetyTrip = true;
+    kiln.ventOpen = true;
+    showGameMessage("KILN SAFETY TRIP — heat feed cut and emergency vent opened.");
+  } else if (kiln.safetyTrip && kiln.temperature <= 650 && kiln.heat <= 30) {
+    kiln.safetyTrip = false;
+    kiln.ventOpen = false;
+  }
+
+  if (kiln.temperature > 720) {
+    kiln.integrity = Math.max(0, kiln.integrity - 1.5 * deltaTime);
+  } else if (kiln.temperature < 630) {
+    kiln.integrity = Math.min(100, kiln.integrity + 1.5 * deltaTime);
+  }
+
+  renderKiln();
+}
+
+function renderKiln() {
+  const temperature = Math.round(kiln.temperature);
+  const integrity = Math.round(kiln.integrity);
+  const state = kiln.safetyTrip
+    ? "SAFETY TRIP"
+    : integrity <= 25
+      ? "CORE CRITICAL"
+      : temperature >= 700
+        ? "TOO HOT"
+        : temperature >= 675
+          ? "WARM"
+          : "STABLE";
+  const stateType = kiln.safetyTrip
+    ? "trip"
+    : integrity <= 25
+      ? "critical"
+      : temperature >= 700
+        ? "warning"
+        : "stable";
+
+  if (kilnTemperatureLabel.textContent !== String(temperature)) {
+    kilnTemperatureLabel.textContent = String(temperature);
+  }
+  if (coreIntegrityValue.textContent !== `${integrity}%`) {
+    coreIntegrityValue.textContent = `${integrity}%`;
+    coreIntegrityFill.style.width = `${integrity}%`;
+  }
+  if (kilnStateLabel.textContent !== state) kilnStateLabel.textContent = state;
+  kilnModule.dataset.state = stateType;
+  kilnVentButton.setAttribute("aria-pressed", String(kiln.ventOpen));
+  kilnVentButton.textContent = kiln.safetyTrip
+    ? "EMERGENCY VENT OPEN"
+    : kiln.ventOpen
+      ? "CLOSE COOLING VENT"
+      : "OPEN COOLING VENT";
+  kilnVentButton.disabled = !pyrometerPowered || kiln.safetyTrip;
 }
 
 function cycleFilamentColor(index) {

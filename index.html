@@ -167,6 +167,46 @@
             </button>
           </div>
           <p class="pyrometer-status" id="pyrometer-status" role="status">READY · PRESS SCAN</p>
+
+          <section class="kiln-module" aria-labelledby="kiln-title">
+            <div class="kiln-heading">
+              <span>
+                <span class="instrument-kicker">THERMAL REGULATOR</span>
+                <strong id="kiln-title">FRAGILE CORE</strong>
+                <span class="kiln-limit">AUTO-TRIP AT 740°C</span>
+              </span>
+              <span class="kiln-temperature"><strong id="kiln-temperature">650</strong>°C</span>
+            </div>
+            <label class="heat-control" for="kiln-heat">
+              <span>HEAT FEED</span>
+              <output id="kiln-heat-value" for="kiln-heat">30%</output>
+            </label>
+            <input
+              class="heat-slider"
+              id="kiln-heat"
+              type="range"
+              min="0"
+              max="100"
+              value="30"
+              aria-label="Kiln heat feed"
+            />
+            <div class="core-integrity">
+              <span>CORE INTEGRITY</span>
+              <span class="integrity-track"><span id="core-integrity-fill"></span></span>
+              <strong id="core-integrity-value">100%</strong>
+            </div>
+            <div class="kiln-footer">
+              <button
+                class="instrument-button vent-button"
+                id="kiln-vent"
+                type="button"
+                aria-pressed="false"
+              >
+                OPEN COOLING VENT
+              </button>
+              <span class="kiln-state" id="kiln-state" role="status">STABLE</span>
+            </div>
+          </section>
         </aside>
       </section>
 
