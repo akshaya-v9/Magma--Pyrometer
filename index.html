@@ -3,29 +3,85 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090a0d" />
-    <title>Into the Dark</title>
+    <meta name="theme-color" content="#100d0b" />
+    <title>The Cinder Veins</title>
     <link rel="stylesheet" href="style.css" />
     <script src="game.js" defer></script>
   </head>
   <body>
     <main class="game-shell">
-      <header class="game-header">
-        <p class="eyebrow">A small 2D horror game</p>
-        <h1>Into the Dark</h1>
+      <header class="masthead">
+        <a class="brand" href="#" aria-label="The Cinder Veins home">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span class="brand-copy">
+            <span class="brand-name">ASHEN</span>
+            <span class="brand-caption">A descent into darkness</span>
+          </span>
+        </a>
+        <div class="chapter-label">
+          <span class="chapter-kicker">CHAPTER I</span>
+          <span class="chapter-name">Beneath the mountain</span>
+        </div>
+        <div class="depth-indicator">
+          <span class="depth-icon" aria-hidden="true">⌄</span>
+          <span><span class="depth-caption">DEPTH</span><strong>03</strong></span>
+        </div>
       </header>
 
-      <section class="game-frame" aria-label="Game area">
+      <section class="game-stage" aria-label="The Cinder Veins game scene">
         <canvas
           id="game"
-          width="800"
-          height="450"
-          aria-label="Game canvas. Use the arrow keys or WASD to move."
+          width="960"
+          height="540"
+          aria-label="A dark volcanic cavern. Move with WASD or the arrow keys."
         >
           Your browser does not support the HTML canvas element.
         </canvas>
-        <p class="game-hint">Move with WASD or the arrow keys</p>
+
+        <div class="stage-top">
+          <div class="objective-card">
+            <span class="objective-icon" aria-hidden="true">⌖</span>
+            <span class="objective-copy">
+              <span class="hud-label">CURRENT OBJECTIVE</span>
+              <strong>Find the obsidian gate</strong>
+            </span>
+          </div>
+          <div class="lantern-card" aria-label="Lantern charge: 72 percent">
+            <div class="lantern-heading">
+              <span class="lantern-icon" aria-hidden="true">♨</span>
+              <span class="hud-label">LANTERN</span>
+              <strong>72%</strong>
+            </div>
+            <div class="charge-track"><span></span></div>
+          </div>
+        </div>
+
+        <div class="stage-bottom">
+          <div class="location-card">
+            <span class="location-line"></span>
+            <span>
+              <span class="hud-label">YOU ARE IN</span>
+              <strong>The Cinder Veins</strong>
+            </span>
+          </div>
+          <div class="relic-card">
+            <span class="relic-glyph" aria-hidden="true">◇</span>
+            <span class="hud-label">RELICS</span>
+            <strong>0 <span>/ 3</span></strong>
+          </div>
+        </div>
       </section>
+
+      <footer class="game-footer">
+        <div class="control-hint">
+          <span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+          <span class="control-divider">or</span>
+          <span class="key-group arrow-keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
+          <span class="control-description">to move</span>
+        </div>
+        <p class="footer-note"><span></span> The mountain is listening</p>
+        <div class="sound-status"><span aria-hidden="true">◖</span> SOUND ON</div>
+      </footer>
     </main>
   </body>
 </html>
