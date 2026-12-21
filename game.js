@@ -104,6 +104,8 @@ const instrumentKicker = document.querySelector("#instrument-kicker");
 const interactionPrompt = document.querySelector("#interaction-prompt");
 const interactionLabel = document.querySelector("#interaction-label");
 const gameMessage = document.querySelector("#game-message");
+const soundToggle = document.querySelector("#sound-toggle");
+const soundToggleLabel = document.querySelector("#sound-toggle-label");
 const pyrometerToggle = document.querySelector("#pyrometer-toggle");
 const pyrometerPanel = document.querySelector("#pyrometer-panel");
 const pyrometerClose = document.querySelector("#pyrometer-close");
@@ -174,12 +176,20 @@ const alignmentPuzzles = [
 const filamentColorIndexes = [1, 3, 5, 1];
 let currentInteraction = null;
 let messageTimeout;
+let audioContext = null;
+let masterAudioGain = null;
+let ambientNoiseBuffer = null;
+let ambientBubbleTimer = 0;
+let audioSuspendTimer = 0;
+let soundEnabled = false;
+let ambientAudioNodes = [];
 let pyrometerPowered = true;
 let currentPuzzleIndex = 0;
 let alignmentComplete = false;
 let thermalChallengeIndex = 0;
 let thermalHoldTime = 0;
 let spotlightClock = 0;
+let footstepTimer = 0;
 const kiln = {
   temperature: 650,
   heat: Number(kilnHeatSlider.value),
@@ -243,6 +253,7 @@ window.addEventListener("blur", () => {
   keys.clear();
 });
 
+soundToggle.addEventListener("click", toggleSound);
 pyrometerToggle.addEventListener("click", togglePyrometer);
 pyrometerClose.addEventListener("click", () => setPyrometerOpen(false));
 pyrometerPower.addEventListener("click", togglePyrometerPower);
@@ -312,6 +323,13 @@ function update(deltaTime) {
     player.walkTime += deltaTime * 10;
     if (currentLevel === 1) tutorial.moved = true;
     else levelTwo.moved = true;
+    footstepTimer += deltaTime;
+    if (footstepTimer >= 0.46) {
+      footstepTimer = 0;
+      playSoundEffect("footstep");
+    }
+  } else {
+    footstepTimer = 0;
   }
   updateRotatingSpotlight(deltaTime);
   updateInteractionTarget();
@@ -401,6 +419,7 @@ function updateInteractionTarget() {
 
 function interactWithObject() {
   if (!currentInteraction) return;
+  playSoundEffect("interact");
 
   if (currentInteraction.kind === "exit") {
     transitionToLevelTwo();
@@ -488,6 +507,7 @@ function updateLevelOneWin() {
   if (tutorial.complete && alignmentComplete && thermalChallengesComplete && !gate.open) {
     gate.open = true;
     showGameMessage("LEVEL 1 CLEAR — the exit to Level 2 is open.");
+    playSoundEffect("clear");
   }
 
   if (!tutorial.complete) return;
@@ -544,6 +564,7 @@ function updateLevelTwoObjective() {
 }
 
 function transitionToLevelTwo() {
+  playSoundEffect("transition");
   currentLevel = 2;
   gate.open = false;
   player.x = 170;
@@ -619,6 +640,258 @@ function showGameMessage(message) {
   }, 2800);
 }
 
+function toggleSound() {
+  if (soundEnabled) {
+    soundEnabled = false;
+    window.clearTimeout(ambientBubbleTimer);
+    ambientBubbleTimer = 0;
+    if (audioContext && masterAudioGain) {
+      const now = audioContext.currentTime;
+      masterAudioGain.gain.cancelScheduledValues(now);
+      masterAudioGain.gain.setTargetAtTime(0.0001, now, 0.22);
+    }
+    updateSoundToggle(false, "SOUND OFF");
+    audioSuspendTimer = window.setTimeout(() => {
+      audioSuspendTimer = 0;
+      if (!audioContext || audioContext.state !== "running" || soundEnabled) return;
+      audioContext.suspend().catch((error) => {
+        soundToggleLabel.textContent = "AUDIO ERROR";
+        console.error("Unable to suspend cave audio.", error);
+      });
+    }, 900);
+    return;
+  }
+
+  window.clearTimeout(audioSuspendTimer);
+  audioSuspendTimer = 0;
+  if (typeof window.AudioContext !== "function") {
+    soundToggle.disabled = true;
+    soundToggleLabel.textContent = "AUDIO UNAVAILABLE";
+    return;
+  }
+
+  try {
+    if (!audioContext) audioContext = new window.AudioContext();
+    if (!masterAudioGain) createAmbientAudio();
+  } catch (error) {
+    updateSoundToggle(false, "AUDIO ERROR");
+    console.error("Unable to initialize cave audio.", error);
+    return;
+  }
+
+  soundEnabled = true;
+  updateSoundToggle(true, "SOUND ON");
+  audioContext.resume().then(() => {
+    if (!soundEnabled || !masterAudioGain) return;
+    const now = audioContext.currentTime;
+    masterAudioGain.gain.cancelScheduledValues(now);
+    masterAudioGain.gain.setTargetAtTime(0.48, now, 0.55);
+    scheduleAmbientBubble();
+  }).catch((error) => {
+    if (!soundEnabled) return;
+    soundEnabled = false;
+    updateSoundToggle(false, "AUDIO BLOCKED");
+    console.error("Unable to start cave audio.", error);
+  });
+}
+
+function updateSoundToggle(isEnabled, label) {
+  soundToggle.setAttribute("aria-pressed", String(isEnabled));
+  soundToggleLabel.textContent = label;
+  soundToggle.title = isEnabled ? "Disable atmospheric audio" : "Enable atmospheric audio";
+}
+
+function createAmbientAudio() {
+  const context = audioContext;
+  masterAudioGain = context.createGain();
+  masterAudioGain.gain.value = 0.0001;
+  masterAudioGain.connect(context.destination);
+
+  ambientNoiseBuffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+  const noiseSamples = ambientNoiseBuffer.getChannelData(0);
+  let brownNoise = 0;
+  for (let index = 0; index < noiseSamples.length; index += 1) {
+    brownNoise = (brownNoise + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+    noiseSamples[index] = brownNoise * 3.5;
+  }
+
+  const rumbleNoise = context.createBufferSource();
+  rumbleNoise.buffer = ambientNoiseBuffer;
+  rumbleNoise.loop = true;
+  const rumbleFilter = context.createBiquadFilter();
+  rumbleFilter.type = "lowpass";
+  rumbleFilter.frequency.value = 150;
+  const rumbleGain = context.createGain();
+  rumbleGain.gain.value = 0.18;
+  rumbleNoise.connect(rumbleFilter);
+  rumbleFilter.connect(rumbleGain);
+  rumbleGain.connect(masterAudioGain);
+  rumbleNoise.start();
+
+  const windNoise = context.createBufferSource();
+  windNoise.buffer = ambientNoiseBuffer;
+  windNoise.loop = true;
+  const windFilter = context.createBiquadFilter();
+  windFilter.type = "bandpass";
+  windFilter.frequency.value = 520;
+  windFilter.Q.value = 0.45;
+  const windGain = context.createGain();
+  windGain.gain.value = 0.055;
+  windNoise.connect(windFilter);
+  windFilter.connect(windGain);
+  windGain.connect(masterAudioGain);
+  windNoise.start();
+
+  const drone = context.createOscillator();
+  drone.type = "sine";
+  drone.frequency.value = 47;
+  const droneGain = context.createGain();
+  droneGain.gain.value = 0.085;
+  drone.connect(droneGain);
+  droneGain.connect(masterAudioGain);
+  drone.start();
+
+  const rumbleLfo = context.createOscillator();
+  rumbleLfo.frequency.value = 0.11;
+  const rumbleDepth = context.createGain();
+  rumbleDepth.gain.value = 0.055;
+  rumbleLfo.connect(rumbleDepth);
+  rumbleDepth.connect(rumbleGain.gain);
+  rumbleLfo.start();
+
+  const windLfo = context.createOscillator();
+  windLfo.frequency.value = 0.07;
+  const windDepth = context.createGain();
+  windDepth.gain.value = 0.025;
+  windLfo.connect(windDepth);
+  windDepth.connect(windGain.gain);
+  windLfo.start();
+
+  ambientAudioNodes = [
+    rumbleNoise,
+    rumbleFilter,
+    rumbleGain,
+    windNoise,
+    windFilter,
+    windGain,
+    drone,
+    droneGain,
+    rumbleLfo,
+    rumbleDepth,
+    windLfo,
+    windDepth,
+  ];
+}
+
+function scheduleAmbientBubble() {
+  if (!soundEnabled || ambientBubbleTimer) return;
+
+  ambientBubbleTimer = window.setTimeout(() => {
+    ambientBubbleTimer = 0;
+    if (!soundEnabled) return;
+    playSoundEffect("bubble");
+    scheduleAmbientBubble();
+  }, 4200 + Math.random() * 3600);
+}
+
+function playTone(startFrequency, endFrequency, duration, volume, type = "sine", delay = 0) {
+  if (!soundEnabled || !audioContext || audioContext.state !== "running" || !masterAudioGain) return;
+
+  const start = audioContext.currentTime + delay;
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(startFrequency, start);
+  oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), start + duration);
+  envelope.gain.setValueAtTime(0.0001, start);
+  envelope.gain.exponentialRampToValueAtTime(volume, start + 0.015);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(envelope);
+  envelope.connect(masterAudioGain);
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.02);
+}
+
+function playNoiseBurst(duration, cutoff, volume) {
+  if (
+    !soundEnabled ||
+    !audioContext ||
+    audioContext.state !== "running" ||
+    !masterAudioGain ||
+    !ambientNoiseBuffer
+  ) {
+    return;
+  }
+
+  const start = audioContext.currentTime;
+  const source = audioContext.createBufferSource();
+  const filter = audioContext.createBiquadFilter();
+  const envelope = audioContext.createGain();
+  source.buffer = ambientNoiseBuffer;
+  source.loop = true;
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(cutoff, start);
+  envelope.gain.setValueAtTime(0.0001, start);
+  envelope.gain.exponentialRampToValueAtTime(volume, start + 0.012);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  source.connect(filter);
+  filter.connect(envelope);
+  envelope.connect(masterAudioGain);
+  source.start(start);
+  source.stop(start + duration + 0.02);
+}
+
+function playSoundEffect(effect) {
+  if (!soundEnabled || !audioContext || audioContext.state !== "running") return;
+
+  switch (effect) {
+    case "bubble":
+      playTone(150, 58, 0.44, 0.09, "sine");
+      playNoiseBurst(0.22, 420, 0.025);
+      break;
+    case "footstep":
+      playTone(105, 54, 0.12, 0.035, "triangle");
+      playNoiseBurst(0.08, 360, 0.035);
+      break;
+    case "vent":
+      playTone(92, 40, 0.62, 0.11, "triangle");
+      playNoiseBurst(0.55, 780, 0.045);
+      break;
+    case "scan":
+      playTone(620, 960, 0.24, 0.065);
+      playTone(1040, 710, 0.2, 0.04, "sine", 0.12);
+      break;
+    case "valve":
+      playTone(175, 96, 0.18, 0.045, "triangle");
+      playNoiseBurst(0.16, 950, 0.035);
+      break;
+    case "safety":
+      playTone(210, 72, 0.72, 0.095, "sawtooth");
+      playTone(148, 48, 0.68, 0.07, "triangle", 0.18);
+      break;
+    case "calibration":
+      playTone(440, 660, 0.22, 0.06);
+      playTone(660, 880, 0.24, 0.055, "sine", 0.16);
+      break;
+    case "clear":
+      playTone(330, 660, 0.58, 0.075);
+      playTone(495, 990, 0.62, 0.05, "sine", 0.12);
+      break;
+    case "transition":
+      playTone(128, 52, 0.9, 0.09, "triangle");
+      playNoiseBurst(0.65, 340, 0.025);
+      break;
+    case "interact":
+      playTone(190, 110, 0.16, 0.035, "triangle");
+      break;
+    case "power":
+      playTone(270, 180, 0.12, 0.025);
+      break;
+    default:
+      break;
+  }
+}
+
 function togglePyrometer() {
   setPyrometerOpen(pyrometerPanel.hidden);
 }
@@ -632,6 +905,7 @@ function setPyrometerOpen(isOpen) {
 
 function togglePyrometerPower() {
   pyrometerPowered = !pyrometerPowered;
+  playSoundEffect("power");
   pyrometerPanel.dataset.powered = String(pyrometerPowered);
   pyrometerPowerState.textContent = pyrometerPowered ? "ON" : "OFF";
   pyrometerPower.setAttribute("aria-pressed", String(pyrometerPowered));
@@ -654,6 +928,7 @@ function togglePyrometerPower() {
 function toggleKilnVent() {
   if (!pyrometerPowered || kiln.safetyTrip) return;
   kiln.ventOpen = !kiln.ventOpen;
+  playSoundEffect("valve");
   if (kiln.ventOpen) tutorial.ventOpened = true;
   renderKiln();
   updateTutorial();
@@ -677,6 +952,7 @@ function updateKiln(deltaTime) {
     kiln.safetyTrip = true;
     kiln.ventOpen = true;
     showGameMessage("KILN SAFETY TRIP — heat feed cut and emergency vent opened.");
+    playSoundEffect("safety");
   } else if (kiln.safetyTrip && kiln.temperature <= 650 && kiln.heat <= 30) {
     kiln.safetyTrip = false;
     kiln.ventOpen = false;
@@ -694,6 +970,7 @@ function updateKiln(deltaTime) {
 function toggleLevelTwoKilnVent(target) {
   if (currentLevel !== 2 || !pyrometerPowered || !target.scanned || target.safetyTrip) return;
   target.ventOpen = !target.ventOpen;
+  playSoundEffect("valve");
   renderLevelTwoKilns();
 }
 
@@ -712,6 +989,7 @@ function scanLevelTwoKiln(target) {
   target.scanned = true;
   target.challengeTime = kilnChallengeSeconds;
   target.timedOut = false;
+  playSoundEffect("scan");
   showGameMessage(`${target.name} pyrometer locked. Regulate ${target.minimum}–${target.maximum}°C.`);
   renderLevelTwoKilns();
   updateLevelTwoObjective();
@@ -731,6 +1009,7 @@ function updateLevelTwoKilns(deltaTime) {
       target.safetyTrip = true;
       target.ventOpen = true;
       showGameMessage(`${target.name.toUpperCase()} SAFETY TRIP — heat feed cut.`);
+      playSoundEffect("safety");
     } else if (target.safetyTrip && target.temperature <= 650 && target.heat <= 30) {
       target.safetyTrip = false;
       target.ventOpen = false;
@@ -768,6 +1047,7 @@ function updateLevelTwoKilns(deltaTime) {
   if (bothTargetsStable && !levelTwo.complete) {
     levelTwo.complete = true;
     showGameMessage("LEVEL 2 CLEAR — both kiln targets are stable.");
+    playSoundEffect("clear");
   } else if (!bothTargetsStable) {
     levelTwo.complete = false;
   }
@@ -928,6 +1208,7 @@ function updateThermalChallenge(deltaTime) {
   if (thermalChallengeIndex === 1) {
     if (kiln.ventOpen && kiln.temperature <= 620) {
       thermalChallengeIndex += 1;
+      playSoundEffect("calibration");
     }
   } else {
     const inTargetRange =
@@ -938,6 +1219,7 @@ function updateThermalChallenge(deltaTime) {
     if (thermalHoldTime >= 5) {
       thermalChallengeIndex += 1;
       thermalHoldTime = 0;
+      playSoundEffect("calibration");
     }
   }
 
@@ -1017,6 +1299,7 @@ function handleAlignmentPuzzleAction() {
     alignmentComplete = false;
     resetAlignmentPuzzle();
   } else if (isAlignmentPuzzleSolved()) {
+    playSoundEffect("calibration");
     if (currentPuzzleIndex === alignmentPuzzles.length - 1) {
       alignmentComplete = true;
     } else {
@@ -1145,6 +1428,7 @@ function scanBasaltCrust() {
   pyrometerReading.textContent = String(roundedTemperature);
   if (currentLevel === 1) tutorial.scanned = true;
   else levelTwo.scanned = true;
+  playSoundEffect("scan");
   pyrometerStatus.textContent = roundedTemperature >= 1000
     ? "DANGER · EXTREME CRUST HEAT"
     : roundedTemperature >= 700
@@ -1938,6 +2222,7 @@ function updateBasaltVents(deltaTime) {
       vent.pulse = 1;
       vent.emission += 1;
       emitVentBurst(vent);
+      playSoundEffect("vent");
     }
   });
 

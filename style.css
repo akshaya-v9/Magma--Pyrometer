@@ -1252,10 +1252,27 @@ kbd {
 }
 
 .sound-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
   color: #928278;
   font-family: "DM Mono", monospace;
   font-size: 0.58rem;
   letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.sound-status:hover,
+.sound-status[aria-pressed="true"] {
+  color: #edb07a;
+}
+
+.sound-status:focus-visible {
+  outline: 1px solid #d88a5d;
+  outline-offset: 4px;
 }
 
 .sound-status span {

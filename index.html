@@ -324,7 +324,16 @@
           <span class="control-description">aim light</span>
         </div>
         <p class="footer-note"><span></span> Keep the core below 740°C</p>
-        <div class="sound-status"><span aria-hidden="true">◖</span> SOUND ON</div>
+        <button
+          class="sound-status"
+          id="sound-toggle"
+          type="button"
+          aria-pressed="false"
+          title="Enable atmospheric audio"
+        >
+          <span aria-hidden="true">◖</span>
+          <span id="sound-toggle-label">SOUND OFF</span>
+        </button>
       </footer>
     </main>
   </body>
