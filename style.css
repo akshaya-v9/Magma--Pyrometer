@@ -1060,6 +1060,75 @@ canvas {
   text-align: center;
 }
 
+.game-failure-overlay {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgb(97 25 21 / 30%), transparent 62%),
+    rgb(5 4 7 / 82%);
+  backdrop-filter: blur(4px);
+}
+
+.game-failure-card {
+  width: min(380px, 100%);
+  padding: 26px 24px;
+  border: 1px solid rgb(224 94 68 / 48%);
+  background: linear-gradient(145deg, rgb(32 16 17 / 96%), rgb(12 11 14 / 98%));
+  box-shadow: 0 0 44px rgb(191 54 41 / 16%), inset 0 0 24px rgb(156 45 34 / 8%);
+  text-align: center;
+}
+
+.failure-kicker {
+  color: #da7765;
+  font-family: "DM Mono", monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+}
+
+.game-failure-card h2 {
+  margin: 10px 0 8px;
+  color: #f0d8ce;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: clamp(1.25rem, 4vw, 1.7rem);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.game-failure-card p {
+  margin: 0 0 20px;
+  color: #b6a49b;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.retry-level-button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid #a85846;
+  border-radius: 2px;
+  background: #351c1b;
+  color: #f0c2ae;
+  font-family: "DM Mono", monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.retry-level-button:hover {
+  border-color: #e28b6c;
+  background: #512622;
+}
+
+.retry-level-button:focus-visible {
+  outline: 2px solid #f0a27c;
+  outline-offset: 3px;
+}
+
 [hidden] {
   display: none !important;
 }

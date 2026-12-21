@@ -18,6 +18,7 @@ const movementKeys = new Set([
 ]);
 const spotlightKeys = new Set(["q", "r"]);
 const fullCircle = Math.PI * 2;
+const maximumSafetyTrips = 3;
 const kilnChallengeSeconds = 30;
 const sweepPeriodSeconds = 8;
 const sweepHalfAngle = 0.24;
@@ -27,6 +28,7 @@ const gate = { x: 780, y: 384, open: false };
 const testVent = { x: 258, y: 386, groundY: 394, radius: 24, inspected: false };
 const levelTwo = { moved: false, scanned: false, complete: false };
 let currentLevel = 1;
+let gameFailed = false;
 const kilnTargets = [
   {
     id: "a",
@@ -45,6 +47,7 @@ const kilnTargets = [
     stableTime: 0,
     stabilized: false,
     safetyTrip: false,
+    safetyTripCount: 0,
     challengeTime: kilnChallengeSeconds,
     timedOut: false,
   },
@@ -65,6 +68,7 @@ const kilnTargets = [
     stableTime: 0,
     stabilized: false,
     safetyTrip: false,
+    safetyTripCount: 0,
     challengeTime: kilnChallengeSeconds,
     timedOut: false,
   },
@@ -104,6 +108,9 @@ const instrumentKicker = document.querySelector("#instrument-kicker");
 const interactionPrompt = document.querySelector("#interaction-prompt");
 const interactionLabel = document.querySelector("#interaction-label");
 const gameMessage = document.querySelector("#game-message");
+const gameFailureOverlay = document.querySelector("#game-failure-overlay");
+const failureReason = document.querySelector("#failure-reason");
+const retryLevelButton = document.querySelector("#retry-level");
 const soundToggle = document.querySelector("#sound-toggle");
 const soundToggleLabel = document.querySelector("#sound-toggle-label");
 const pyrometerToggle = document.querySelector("#pyrometer-toggle");
@@ -196,6 +203,7 @@ const kiln = {
   integrity: 100,
   ventOpen: false,
   safetyTrip: false,
+  safetyTripCount: 0,
 };
 
 const sparks = Array.from({ length: 56 }, (_, index) => ({
@@ -220,6 +228,14 @@ const grain = Array.from({ length: 110 }, (_, index) => ({
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  if (gameFailed) {
+    if (key === "tab") {
+      event.preventDefault();
+      retryLevelButton.focus({ preventScroll: true });
+    }
+    return;
+  }
+
   if (
     event.target instanceof HTMLInputElement &&
     event.target.type === "range" &&
@@ -254,6 +270,7 @@ window.addEventListener("blur", () => {
 });
 
 soundToggle.addEventListener("click", toggleSound);
+retryLevelButton.addEventListener("click", retryCurrentLevel);
 pyrometerToggle.addEventListener("click", togglePyrometer);
 pyrometerClose.addEventListener("click", () => setPyrometerOpen(false));
 pyrometerPower.addEventListener("click", togglePyrometerPower);
@@ -287,6 +304,8 @@ renderThermalChallenge();
 renderLevelTwoKilns();
 
 function update(deltaTime) {
+  if (gameFailed) return;
+
   let dx = 0;
   let dy = 0;
 
@@ -334,6 +353,7 @@ function update(deltaTime) {
   updateRotatingSpotlight(deltaTime);
   updateInteractionTarget();
   updateKiln(deltaTime);
+  if (gameFailed) return;
   updateBasaltVents(deltaTime);
   updateTutorial();
   updateThermalChallenge(deltaTime);
@@ -592,6 +612,7 @@ function transitionToLevelTwo() {
     target.stableTime = 0;
     target.stabilized = false;
     target.safetyTrip = false;
+    target.safetyTripCount = 0;
     target.challengeTime = kilnChallengeSeconds;
     target.timedOut = false;
   });
@@ -638,6 +659,39 @@ function showGameMessage(message) {
   messageTimeout = window.setTimeout(() => {
     gameMessage.hidden = true;
   }, 2800);
+}
+
+function triggerGameFailure(reason) {
+  if (gameFailed) return;
+
+  gameFailed = true;
+  keys.clear();
+  player.moving = false;
+  currentInteraction = null;
+  interactionPrompt.hidden = true;
+  gameMessage.hidden = true;
+  window.clearTimeout(messageTimeout);
+  failureReason.textContent = reason;
+  retryLevelButton.textContent = `RETRY LEVEL ${String(currentLevel).padStart(2, "0")}`;
+  gameFailureOverlay.hidden = false;
+  playSoundEffect("failure");
+  retryLevelButton.focus({ preventScroll: true });
+}
+
+function retryCurrentLevel() {
+  if (!gameFailed) return;
+
+  const retryingLevel = currentLevel;
+  gameFailed = false;
+  gameFailureOverlay.hidden = true;
+  failureReason.textContent = "";
+
+  if (retryingLevel === 2) {
+    transitionToLevelTwo();
+    pyrometerToggle.focus({ preventScroll: true });
+  } else {
+    window.location.reload();
+  }
 }
 
 function toggleSound() {
@@ -877,6 +931,11 @@ function playSoundEffect(effect) {
       playTone(330, 660, 0.58, 0.075);
       playTone(495, 990, 0.62, 0.05, "sine", 0.12);
       break;
+    case "failure":
+      playTone(112, 34, 1.05, 0.11, "sawtooth");
+      playTone(68, 42, 0.92, 0.07, "triangle", 0.2);
+      playNoiseBurst(0.82, 280, 0.035);
+      break;
     case "transition":
       playTone(128, 52, 0.9, 0.09, "triangle");
       playNoiseBurst(0.65, 340, 0.025);
@@ -951,8 +1010,12 @@ function updateKiln(deltaTime) {
   if (!kiln.safetyTrip && kiln.temperature >= 740) {
     kiln.safetyTrip = true;
     kiln.ventOpen = true;
+    kiln.safetyTripCount += 1;
     showGameMessage("KILN SAFETY TRIP — heat feed cut and emergency vent opened.");
     playSoundEffect("safety");
+    if (kiln.safetyTripCount >= maximumSafetyTrips) {
+      triggerGameFailure("Three overheat safety trips exhausted the fragile core.");
+    }
   } else if (kiln.safetyTrip && kiln.temperature <= 650 && kiln.heat <= 30) {
     kiln.safetyTrip = false;
     kiln.ventOpen = false;
@@ -962,6 +1025,10 @@ function updateKiln(deltaTime) {
     kiln.integrity = Math.max(0, kiln.integrity - 1.5 * deltaTime);
   } else if (kiln.temperature < 630) {
     kiln.integrity = Math.min(100, kiln.integrity + 1.5 * deltaTime);
+  }
+
+  if (kiln.integrity <= 0) {
+    triggerGameFailure("The fragile core integrity reached zero.");
   }
 
   renderKiln();
@@ -997,6 +1064,8 @@ function scanLevelTwoKiln(target) {
 
 function updateLevelTwoKilns(deltaTime) {
   kilnTargets.forEach((target) => {
+    if (gameFailed) return;
+
     const heatFeed = target.safetyTrip ? 0 : target.heat * 0.09;
     const passiveCooling = (target.temperature - 300) * 0.007;
     const ventCooling = target.ventOpen || target.safetyTrip ? 2.4 : 0;
@@ -1008,8 +1077,13 @@ function updateLevelTwoKilns(deltaTime) {
     if (!target.safetyTrip && target.temperature >= 740) {
       target.safetyTrip = true;
       target.ventOpen = true;
+      target.safetyTripCount += 1;
       showGameMessage(`${target.name.toUpperCase()} SAFETY TRIP — heat feed cut.`);
       playSoundEffect("safety");
+      if (target.safetyTripCount >= maximumSafetyTrips) {
+        triggerGameFailure(`${target.name} triggered three overheat safety trips.`);
+        return;
+      }
     } else if (target.safetyTrip && target.temperature <= 650 && target.heat <= 30) {
       target.safetyTrip = false;
       target.ventOpen = false;
@@ -1019,6 +1093,11 @@ function updateLevelTwoKilns(deltaTime) {
       target.integrity = Math.max(0, target.integrity - 1.5 * deltaTime);
     } else if (target.temperature < 630) {
       target.integrity = Math.min(100, target.integrity + 1.5 * deltaTime);
+    }
+
+    if (target.integrity <= 0) {
+      triggerGameFailure(`${target.name} core integrity reached zero.`);
+      return;
     }
 
     const inTargetRange =
@@ -1033,13 +1112,13 @@ function updateLevelTwoKilns(deltaTime) {
     if (target.scanned && !target.stabilized) {
       target.challengeTime = Math.max(0, target.challengeTime - deltaTime);
       if (target.challengeTime === 0) {
-        target.scanned = false;
-        target.timedOut = true;
-        target.stableTime = 0;
-        showGameMessage(`${target.name.toUpperCase()} WINDOW EXPIRED — rescan during the spotlight sweep.`);
+        triggerGameFailure(`${target.name} failed to stabilize before its regulation window expired.`);
+        return;
       }
     }
   });
+
+  if (gameFailed) return;
 
   const bothTargetsStable =
     levelTwo.scanned &&
@@ -1082,7 +1161,7 @@ function renderLevelTwoKilns() {
               ? "SPOTLIGHT ALIGNED · SCAN NOW"
               : "WAIT FOR ROTATING SPOTLIGHT"
         : target.safetyTrip
-          ? "SAFETY TRIP · COOL TO 650°C"
+          ? `SAFETY TRIP ${target.safetyTripCount}/${maximumSafetyTrips} · COOL TO 650°C`
           : target.stabilized
             ? `STABLE · ${temperature}°C`
             : target.temperature < target.minimum
@@ -1149,7 +1228,7 @@ function renderLevelTwoKilns() {
         : !target.scanned
           ? "SCAN REQUIRED"
         : target.safetyTrip
-          ? "SAFETY TRIP"
+            ? `SAFETY TRIP ${target.safetyTripCount}/${maximumSafetyTrips}`
           : target.stabilized
             ? "STABLE"
             : target.temperature < target.minimum
@@ -1164,7 +1243,7 @@ function renderKiln() {
   const temperature = Math.round(kiln.temperature);
   const integrity = Math.round(kiln.integrity);
   const state = kiln.safetyTrip
-    ? "SAFETY TRIP"
+    ? `SAFETY TRIP ${kiln.safetyTripCount}/${maximumSafetyTrips}`
     : integrity <= 25
       ? "CORE CRITICAL"
       : temperature >= 700

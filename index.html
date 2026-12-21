@@ -88,6 +88,23 @@
         </div>
         <p class="game-message" id="game-message" role="status" hidden></p>
 
+        <div
+          class="game-failure-overlay"
+          id="game-failure-overlay"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="failure-title"
+          aria-describedby="failure-reason"
+          hidden
+        >
+          <div class="game-failure-card">
+            <span class="failure-kicker">THERMAL SYSTEM FAILURE</span>
+            <h2 id="failure-title">FRAGILE CORE LOST</h2>
+            <p id="failure-reason"></p>
+            <button class="retry-level-button" id="retry-level" type="button">RETRY LEVEL</button>
+          </div>
+        </div>
+
         <aside
           class="pyrometer-panel"
           id="pyrometer-panel"
