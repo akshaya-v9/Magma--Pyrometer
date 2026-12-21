@@ -6,6 +6,7 @@ const player = {
   x: 170,
   y: 390,
   speed: 190,
+  facing: 0,
 };
 
 const sparks = Array.from({ length: 34 }, (_, index) => ({
@@ -13,6 +14,12 @@ const sparks = Array.from({ length: 34 }, (_, index) => ({
   y: (index * 97 + 61) % 440,
   size: 1 + (index % 3) * 0.55,
   phase: index * 1.7,
+}));
+
+const grain = Array.from({ length: 110 }, (_, index) => ({
+  x: (index * 127 + 31) % canvas.width,
+  y: (index * 211 + 17) % canvas.height,
+  phase: index * 2.13,
 }));
 
 window.addEventListener("keydown", (event) => {
@@ -35,6 +42,10 @@ function update(deltaTime) {
   if (keys.has("d") || keys.has("arrowright")) dx += 1;
   if (keys.has("w") || keys.has("arrowup")) dy -= 1;
   if (keys.has("s") || keys.has("arrowdown")) dy += 1;
+
+  if (dx !== 0 || dy !== 0) {
+    player.facing = Math.atan2(dy, dx);
+  }
 
   const length = Math.hypot(dx, dy) || 1;
   player.x += (dx / length) * player.speed * deltaTime;
@@ -72,7 +83,7 @@ function drawCave(time) {
   drawCaveProps(time);
   drawSparks(time);
   drawPlayer(time);
-  drawVignette();
+  drawAtmosphere(time);
 }
 
 function drawCeiling() {
@@ -750,19 +761,158 @@ function drawPlayer(time) {
   context.restore();
 }
 
-function drawVignette() {
+function drawAtmosphere(time) {
+  drawFog(time);
+  drawDarkness(time);
+  drawLightBounce(time);
+  drawVignette(time);
+  drawGrain(time);
+}
+
+function drawFog(time) {
+  context.save();
+  context.globalCompositeOperation = "screen";
+
+  for (let index = 0; index < 3; index += 1) {
+    const drift = (time * (index % 2 ? -0.009 : 0.006) + index * 390) % 1200;
+    const x = drift - 120;
+    const y = 303 + index * 48 + Math.sin(time / 1600 + index) * 9;
+    const radius = 175 + index * 35;
+    const fog = context.createRadialGradient(x, y, 4, x, y, radius);
+    fog.addColorStop(0, `rgba(106, 92, 91, ${0.055 - index * 0.008})`);
+    fog.addColorStop(0.55, `rgba(78, 70, 75, ${0.028 - index * 0.004})`);
+    fog.addColorStop(1, "rgba(36, 34, 39, 0)");
+    context.fillStyle = fog;
+    context.fillRect(x - radius, y - radius * 0.42, radius * 2, radius * 0.84);
+  }
+
+  context.restore();
+}
+
+function eraseLight(x, y, radius, strength) {
+  const light = context.createRadialGradient(x, y, 0, x, y, radius);
+  light.addColorStop(0, `rgba(0, 0, 0, ${strength})`);
+  light.addColorStop(0.48, `rgba(0, 0, 0, ${strength * 0.54})`);
+  light.addColorStop(1, "rgba(0, 0, 0, 0)");
+  context.fillStyle = light;
+  context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+}
+
+function drawDarkness(time) {
+  const flicker = 0.91 + Math.sin(time / 78) * 0.025 + Math.sin(time / 193) * 0.035;
+
+  context.save();
+  context.fillStyle = `rgba(3, 5, 10, ${0.43 + (1 - flicker) * 0.22})`;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.globalCompositeOperation = "destination-out";
+
+  eraseLight(player.x + Math.cos(player.facing) * 14, player.y - 20, 132 * flicker, 0.98);
+
+  context.save();
+  context.translate(player.x + Math.cos(player.facing) * 11, player.y - 20 + Math.sin(player.facing) * 11);
+  context.rotate(player.facing);
+  context.beginPath();
+  context.moveTo(0, -13);
+  context.quadraticCurveTo(100, -58, 244, -72);
+  context.lineTo(272, 0);
+  context.lineTo(244, 72);
+  context.quadraticCurveTo(100, 58, 0, 13);
+  context.closePath();
+  context.clip();
+
+  const beam = context.createLinearGradient(0, 0, 272, 0);
+  beam.addColorStop(0, "rgba(0, 0, 0, 0.62)");
+  beam.addColorStop(0.24, "rgba(0, 0, 0, 0.42)");
+  beam.addColorStop(0.7, "rgba(0, 0, 0, 0.12)");
+  beam.addColorStop(1, "rgba(0, 0, 0, 0)");
+  context.fillStyle = beam;
+  context.fillRect(0, -75, 272, 150);
+  context.restore();
+
+  eraseLight(520, 465, 165, 0.55);
+  eraseLight(245, 458, 93, 0.34);
+  eraseLight(750, 468, 112, 0.38);
+  eraseLight(486, 335, 65, 0.32);
+  eraseLight(184, 349, 48, 0.24);
+  eraseLight(692, 358, 48, 0.22);
+  eraseLight(858, 338, 48, 0.24);
+
+  context.restore();
+}
+
+function drawLightBounce(time) {
+  context.save();
+  context.globalCompositeOperation = "screen";
+
+  const lanternPulse = 0.88 + Math.sin(time / 86) * 0.07 + Math.sin(time / 217) * 0.05;
+  const lanternGlow = context.createRadialGradient(
+    player.x,
+    player.y - 19,
+    2,
+    player.x,
+    player.y - 19,
+    158 * lanternPulse,
+  );
+  lanternGlow.addColorStop(0, "rgba(255, 177, 103, 0.24)");
+  lanternGlow.addColorStop(0.35, "rgba(232, 117, 62, 0.12)");
+  lanternGlow.addColorStop(1, "rgba(232, 117, 62, 0)");
+  context.fillStyle = lanternGlow;
+  context.fillRect(player.x - 165, player.y - 180, 330, 330);
+
+  context.save();
+  context.translate(player.x + Math.cos(player.facing) * 10, player.y - 20 + Math.sin(player.facing) * 10);
+  context.rotate(player.facing);
+  context.beginPath();
+  context.moveTo(0, -13);
+  context.quadraticCurveTo(100, -58, 244, -72);
+  context.lineTo(272, 0);
+  context.lineTo(244, 72);
+  context.quadraticCurveTo(100, 58, 0, 13);
+  context.closePath();
+  context.clip();
+  const beam = context.createLinearGradient(0, 0, 272, 0);
+  beam.addColorStop(0, "rgba(255, 188, 121, 0.14)");
+  beam.addColorStop(0.45, "rgba(244, 157, 96, 0.055)");
+  beam.addColorStop(1, "rgba(226, 127, 75, 0)");
+  context.fillStyle = beam;
+  context.fillRect(0, -75, 272, 150);
+  context.restore();
+
+  const lavaGlow = context.createRadialGradient(520, 472, 8, 520, 472, 245);
+  lavaGlow.addColorStop(0, "rgba(255, 92, 36, 0.2)");
+  lavaGlow.addColorStop(0.42, "rgba(200, 57, 34, 0.09)");
+  lavaGlow.addColorStop(1, "rgba(200, 57, 34, 0)");
+  context.fillStyle = lavaGlow;
+  context.fillRect(275, 300, 490, 260);
+
+  context.restore();
+}
+
+function drawVignette(time) {
+  const pulse = 0.6 + Math.sin(time / 900) * 0.015;
   const vignette = context.createRadialGradient(
     canvas.width / 2,
-    canvas.height / 2,
-    canvas.height * 0.24,
+    canvas.height * 0.47,
+    canvas.height * 0.2,
     canvas.width / 2,
-    canvas.height / 2,
-    canvas.width * 0.68,
+    canvas.height * 0.47,
+    canvas.width * 0.72,
   );
-  vignette.addColorStop(0, "rgba(8, 7, 8, 0)");
-  vignette.addColorStop(1, "rgba(5, 5, 7, 0.7)");
+  vignette.addColorStop(0, "rgba(5, 6, 9, 0.035)");
+  vignette.addColorStop(0.58, "rgba(5, 6, 9, 0.17)");
+  vignette.addColorStop(1, `rgba(2, 3, 7, ${pulse})`);
   context.fillStyle = vignette;
   context.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawGrain(time) {
+  context.save();
+  grain.forEach((speck) => {
+    const alpha = 0.018 + (Math.sin(time / 170 + speck.phase) + 1) * 0.012;
+    context.fillStyle = `rgba(226, 211, 192, ${alpha})`;
+    context.fillRect(speck.x, speck.y, 1.4, 1.4);
+  });
+  context.restore();
 }
 
 function draw(time) {
