@@ -23,14 +23,14 @@ body {
   margin: 0;
   display: grid;
   place-items: center;
-  padding: 28px;
+  padding: 20px;
   background:
     radial-gradient(ellipse at 50% 105%, rgb(118 42 17 / 13%), transparent 48%),
     #100d0b;
 }
 
 .game-shell {
-  width: min(1120px, 100%);
+  width: min(1120px, 100%, calc((100vh - 170px) * 16 / 9));
 }
 
 .masthead {

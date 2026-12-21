@@ -169,6 +169,8 @@ function drawBackWall() {
   }
   context.restore();
 
+  drawBasaltWall();
+
   context.fillStyle = "rgba(249, 131, 63, 0.07)";
   context.beginPath();
   context.ellipse(715, 338, 187, 94, 0, 0, Math.PI * 2);
@@ -194,6 +196,76 @@ function drawBackWall() {
   context.lineTo(802, 300);
   context.lineTo(809, 374);
   context.stroke();
+}
+
+function drawBasaltWall() {
+  let x = 89;
+  let index = 0;
+
+  while (x < 920) {
+    const width = 34 + ((index * 17) % 21);
+    const top = 190 + Math.sin(index * 2.4) * 13 + Math.cos(index * 0.8) * 6;
+    const bottom = 405 + Math.sin(index * 1.7) * 8;
+    const shade = 27 + (index * 7) % 13;
+
+    context.beginPath();
+    context.moveTo(x, top + 8);
+    context.lineTo(x + width * 0.22, top);
+    context.lineTo(x + width * 0.83, top + 5);
+    context.lineTo(x + width, top + 18);
+    context.lineTo(x + width * 0.94, bottom - 18);
+    context.lineTo(x + width * 0.74, bottom);
+    context.lineTo(x + width * 0.13, bottom - 4);
+    context.lineTo(x + 2, bottom - 20);
+    context.closePath();
+    context.fillStyle = `rgb(${shade} ${shade - 2} ${shade - 1})`;
+    context.fill();
+    context.strokeStyle = "rgba(8, 8, 10, 0.72)";
+    context.lineWidth = 2;
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(x + width * 0.18, top + 7);
+    context.lineTo(x + width * 0.49, top + 10);
+    context.lineTo(x + width * 0.54, bottom - 5);
+    context.lineTo(x + width * 0.15, bottom - 8);
+    context.lineTo(x + 3, bottom - 22);
+    context.closePath();
+    context.fillStyle = `rgba(111, 101, 94, ${0.08 + (index % 3) * 0.025})`;
+    context.fill();
+
+    context.beginPath();
+    context.moveTo(x + width * 0.55, top + 10);
+    context.lineTo(x + width * 0.82, top + 7);
+    context.lineTo(x + width - 2, top + 20);
+    context.lineTo(x + width * 0.94, bottom - 18);
+    context.lineTo(x + width * 0.75, bottom - 2);
+    context.lineTo(x + width * 0.57, bottom - 7);
+    context.closePath();
+    context.fillStyle = `rgba(4, 5, 7, ${0.28 + (index % 4) * 0.04})`;
+    context.fill();
+
+    if (index % 2 === 0) {
+      const crackY = top + 74 + (index % 4) * 23;
+      context.strokeStyle = "rgba(8, 8, 9, 0.8)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(x + width * 0.13, crackY);
+      context.lineTo(x + width * 0.37, crackY + 5);
+      context.lineTo(x + width * 0.44, crackY + 13);
+      context.stroke();
+    }
+
+    context.strokeStyle = "rgba(232, 118, 65, 0.11)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(x + width * 0.85, top + 18);
+    context.lineTo(x + width * 0.79, top + 54);
+    context.stroke();
+
+    x += width + 3;
+    index += 1;
+  }
 }
 
 function drawRockColumns() {
