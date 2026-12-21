@@ -134,6 +134,38 @@ body {
   font-weight: 500;
 }
 
+.pyrometer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid #49372e;
+  border-radius: 3px;
+  background: #1b1512;
+  color: #c9b8a7;
+  cursor: pointer;
+  font-family: "DM Mono", monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.08em;
+}
+
+.pyrometer-toggle:hover,
+.pyrometer-toggle[aria-expanded="true"] {
+  border-color: #9c6845;
+  color: #f0c389;
+}
+
+.pyrometer-toggle-icon {
+  color: #ed9c61;
+  font-size: 0.95rem;
+}
+
+.pyrometer-toggle kbd {
+  min-width: 17px;
+  height: 17px;
+  font-size: 0.55rem;
+}
+
 .game-stage {
   position: relative;
   overflow: hidden;
@@ -213,6 +245,262 @@ canvas {
   border-color: #98613e;
   background: #352219;
   color: #f0bf7a;
+}
+
+.pyrometer-panel {
+  position: absolute;
+  z-index: 4;
+  top: 62px;
+  right: 24px;
+  width: 260px;
+  padding: 14px;
+  overflow: hidden;
+  border: 1px solid #6c4b35;
+  border-radius: 4px;
+  background:
+    linear-gradient(135deg, rgb(55 40 31 / 94%), rgb(19 17 17 / 97%) 42%),
+    #171313;
+  box-shadow:
+    0 16px 42px rgb(0 0 0 / 65%),
+    inset 0 0 0 3px rgb(7 7 8 / 55%),
+    inset 0 0 24px rgb(179 91 45 / 8%);
+  color: #ead9c5;
+}
+
+.pyrometer-panel::before,
+.pyrometer-panel::after {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border: 1px solid #957253;
+  border-radius: 50%;
+  background: #29211c;
+  content: "";
+}
+
+.pyrometer-panel::before {
+  top: 6px;
+  left: 6px;
+}
+
+.pyrometer-panel::after {
+  right: 6px;
+  bottom: 6px;
+}
+
+.pyrometer-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 3px 11px;
+  border-bottom: 1px solid rgb(172 124 86 / 25%);
+}
+
+.pyrometer-emblem {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #74543b;
+  border-radius: 50%;
+  color: #ec9c5e;
+  font-size: 1.1rem;
+  box-shadow: inset 0 0 12px rgb(231 129 69 / 15%);
+}
+
+.pyrometer-heading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.instrument-kicker {
+  color: #a28b75;
+  font-family: "DM Mono", monospace;
+  font-size: 0.5rem;
+  letter-spacing: 0.13em;
+}
+
+.pyrometer-heading strong {
+  color: #eee0cf;
+  font-family: "DM Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+}
+
+.panel-close {
+  width: 24px;
+  height: 24px;
+  border: 1px solid #514036;
+  border-radius: 2px;
+  background: #211a17;
+  color: #b6a18b;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.pyrometer-reading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 11px 2px 8px;
+}
+
+.temperature-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: #efb16d;
+  font-family: "DM Mono", monospace;
+  text-shadow: 0 0 12px rgb(232 123 61 / 32%);
+}
+
+.temperature-value strong {
+  font-size: 1.48rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.temperature-value > span {
+  color: #b99572;
+  font-size: 0.65rem;
+}
+
+.filament-array {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin: 0;
+  padding: 9px 5px 8px;
+  border: 1px solid rgb(132 101 76 / 23%);
+  background: rgb(7 8 10 / 48%);
+  list-style: none;
+}
+
+.filament {
+  min-height: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.filament-glass {
+  position: relative;
+  width: 12px;
+  height: 22px;
+  overflow: hidden;
+  border: 1px solid #534238;
+  border-radius: 7px 7px 4px 4px;
+  background: linear-gradient(90deg, #1a1717, #34251d 52%, #171516);
+  box-shadow: inset 0 0 5px #09090a;
+}
+
+.filament-glass::after {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  left: 3px;
+  height: 3px;
+  border-radius: 3px;
+  background: #4c3224;
+  content: "";
+  transition: height 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.filament[data-lit="true"] .filament-glass {
+  border-color: #d98b4d;
+  box-shadow: 0 0 12px rgb(237 125 55 / 48%), inset 0 0 7px #f5a14f;
+}
+
+.filament[data-lit="true"] .filament-glass::after {
+  height: 14px;
+  background: linear-gradient(#ffe49b, #ffae57 44%, #df572f);
+  box-shadow: 0 0 10px #ff8a40;
+}
+
+.filament-name {
+  color: #837264;
+  font-family: "DM Mono", monospace;
+  font-size: 0.49rem;
+  letter-spacing: 0.09em;
+}
+
+.filament[data-lit="true"] .filament-name {
+  color: #e6ad72;
+}
+
+.pyrometer-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.instrument-button {
+  min-height: 29px;
+  border: 1px solid #594333;
+  border-radius: 2px;
+  background: linear-gradient(#2e241e, #1c1715);
+  color: #c7b29b;
+  cursor: pointer;
+  font-family: "DM Mono", monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.07em;
+}
+
+.instrument-button:hover:not(:disabled) {
+  border-color: #b2794d;
+  color: #f2c38a;
+}
+
+.power-button {
+  flex: 1;
+}
+
+.power-button span {
+  color: #e5a56a;
+}
+
+.scan-button {
+  min-width: 88px;
+  border-color: #8d5c3b;
+  color: #f0bd83;
+}
+
+.scan-button span {
+  margin-right: 4px;
+  font-size: 0.8rem;
+}
+
+.instrument-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.pyrometer-status {
+  margin: 9px 0 0;
+  color: #907d6b;
+  font-family: "DM Mono", monospace;
+  font-size: 0.49rem;
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+.pyrometer-panel[data-powered="false"] .pyrometer-emblem {
+  color: #77685b;
+  box-shadow: none;
+}
+
+.pyrometer-panel[data-powered="false"] .temperature-value {
+  color: #82786f;
+  text-shadow: none;
 }
 
 .game-message {
@@ -462,6 +750,23 @@ kbd {
     display: none;
   }
 
+  .pyrometer-toggle {
+    gap: 5px;
+    padding: 5px 7px;
+  }
+
+  .pyrometer-toggle-label {
+    display: none;
+  }
+
+  .pyrometer-panel {
+    position: fixed;
+    top: 50%;
+    right: 12px;
+    width: min(260px, calc(100vw - 24px));
+    transform: translateY(-50%);
+  }
+
   .stage-top,
   .stage-bottom {
     right: 11px;
@@ -544,6 +849,11 @@ kbd {
 
   .depth-icon {
     font-size: 1.15rem;
+  }
+
+  .pyrometer-panel {
+    right: 10px;
+    width: min(260px, calc(100vw - 20px));
   }
 
   .objective-copy strong {

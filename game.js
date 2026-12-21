@@ -40,8 +40,18 @@ const objectiveLabel = document.querySelector("#objective-text");
 const interactionPrompt = document.querySelector("#interaction-prompt");
 const interactionLabel = document.querySelector("#interaction-label");
 const gameMessage = document.querySelector("#game-message");
+const pyrometerToggle = document.querySelector("#pyrometer-toggle");
+const pyrometerPanel = document.querySelector("#pyrometer-panel");
+const pyrometerClose = document.querySelector("#pyrometer-close");
+const pyrometerPower = document.querySelector("#pyrometer-power");
+const pyrometerPowerState = document.querySelector("#pyrometer-power-state");
+const pyrometerScan = document.querySelector("#pyrometer-scan");
+const pyrometerReading = document.querySelector("#pyrometer-reading");
+const pyrometerStatus = document.querySelector("#pyrometer-status");
+const filamentIndicators = [...document.querySelectorAll(".filament")];
 let currentInteraction = null;
 let messageTimeout;
+let pyrometerPowered = true;
 
 const sparks = Array.from({ length: 34 }, (_, index) => ({
   x: (index * 173 + 47) % canvas.width,
@@ -58,6 +68,12 @@ const grain = Array.from({ length: 110 }, (_, index) => ({
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  if (key === "p") {
+    event.preventDefault();
+    togglePyrometer();
+    return;
+  }
+
   if (key === "e") {
     event.preventDefault();
     if (!event.repeat) interactWithObject();
@@ -76,6 +92,11 @@ window.addEventListener("keyup", (event) => {
 window.addEventListener("blur", () => {
   keys.clear();
 });
+
+pyrometerToggle.addEventListener("click", togglePyrometer);
+pyrometerClose.addEventListener("click", () => setPyrometerOpen(false));
+pyrometerPower.addEventListener("click", togglePyrometerPower);
+pyrometerScan.addEventListener("click", scanBasaltCrust);
 
 function update(deltaTime) {
   let dx = 0;
@@ -210,6 +231,71 @@ function showGameMessage(message) {
   messageTimeout = window.setTimeout(() => {
     gameMessage.hidden = true;
   }, 2800);
+}
+
+function togglePyrometer() {
+  setPyrometerOpen(pyrometerPanel.hidden);
+}
+
+function setPyrometerOpen(isOpen) {
+  pyrometerPanel.hidden = !isOpen;
+  pyrometerToggle.setAttribute("aria-expanded", String(isOpen));
+  if (isOpen) pyrometerScan.focus({ preventScroll: true });
+  else pyrometerToggle.focus({ preventScroll: true });
+}
+
+function togglePyrometerPower() {
+  pyrometerPowered = !pyrometerPowered;
+  pyrometerPanel.dataset.powered = String(pyrometerPowered);
+  pyrometerPowerState.textContent = pyrometerPowered ? "ON" : "OFF";
+  pyrometerPower.setAttribute("aria-pressed", String(pyrometerPowered));
+  pyrometerScan.disabled = !pyrometerPowered;
+  pyrometerReading.textContent = "---";
+  pyrometerStatus.textContent = pyrometerPowered ? "READY · PRESS SCAN" : "INSTRUMENT POWERED DOWN";
+  filamentIndicators.forEach((filament) => {
+    filament.dataset.lit = "false";
+    filament.setAttribute("aria-label", `Filament ${filament.dataset.level} inactive`);
+  });
+}
+
+function scanBasaltCrust() {
+  if (!pyrometerPowered) return;
+
+  const heatSources = [
+    { x: 184, y: 352, temperature: 1080, radius: 155 },
+    { x: 486, y: 332, temperature: 1160, radius: 175 },
+    { x: 692, y: 362, temperature: 990, radius: 150 },
+    { x: 858, y: 340, temperature: 1040, radius: 155 },
+    { x: 245, y: 465, temperature: 1190, radius: 160 },
+    { x: 520, y: 465, temperature: 1280, radius: 170 },
+    { x: 750, y: 465, temperature: 1210, radius: 165 },
+  ];
+
+  const ambientTemperature = 310;
+  const measuredTemperature = Math.max(
+    ...heatSources.map((source) => {
+      const distance = Math.hypot(player.x - source.x, player.y - source.y);
+      return ambientTemperature
+        + (source.temperature - ambientTemperature) * Math.exp(-distance / source.radius);
+    }),
+  );
+  const roundedTemperature = Math.round(measuredTemperature / 5) * 5;
+
+  pyrometerReading.textContent = String(roundedTemperature);
+  pyrometerStatus.textContent = roundedTemperature >= 1000
+    ? "DANGER · EXTREME CRUST HEAT"
+    : roundedTemperature >= 700
+      ? "HOT · ACTIVE MAGMA FIELD"
+      : "SCAN COMPLETE · STABLE";
+  const thresholds = [420, 600, 780, 960];
+  filamentIndicators.forEach((filament, index) => {
+    const active = roundedTemperature >= thresholds[index];
+    filament.dataset.lit = String(active);
+    filament.setAttribute(
+      "aria-label",
+      `Filament ${filament.dataset.level} ${active ? "active" : "inactive"}`,
+    );
+  });
 }
 
 function drawCave(time) {

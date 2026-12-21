@@ -22,6 +22,17 @@
           <span class="chapter-kicker">CHAPTER I</span>
           <span class="chapter-name">Beneath the mountain</span>
         </div>
+        <button
+          class="pyrometer-toggle"
+          id="pyrometer-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="pyrometer-panel"
+        >
+          <span class="pyrometer-toggle-icon" aria-hidden="true">◉</span>
+          <span class="pyrometer-toggle-label">PYROMETER</span>
+          <kbd>P</kbd>
+        </button>
         <div class="depth-indicator">
           <span class="depth-icon" aria-hidden="true">⌄</span>
           <span><span class="depth-caption">DEPTH</span><strong>03</strong></span>
@@ -76,6 +87,62 @@
           <span id="interaction-label">Interact</span>
         </div>
         <p class="game-message" id="game-message" role="status" hidden></p>
+
+        <aside
+          class="pyrometer-panel"
+          id="pyrometer-panel"
+          data-powered="true"
+          aria-label="Basalt crust pyrometer"
+          hidden
+        >
+          <header class="pyrometer-panel-header">
+            <span class="pyrometer-emblem" aria-hidden="true">◈</span>
+            <span class="pyrometer-heading">
+              <span class="instrument-kicker">FIELD INSTRUMENT 04</span>
+              <strong>BASALT CRUST<br />PYROMETER</strong>
+            </span>
+            <button class="panel-close" id="pyrometer-close" type="button" aria-label="Close pyrometer">×</button>
+          </header>
+
+          <div class="pyrometer-reading">
+            <span class="instrument-kicker">SURFACE TEMPERATURE</span>
+            <span class="temperature-value"><strong id="pyrometer-reading">---</strong><span>°C</span></span>
+          </div>
+
+          <ol class="filament-array" aria-label="Four heat filament indicators">
+            <li class="filament" data-level="1" aria-label="Filament I inactive">
+              <span class="filament-glass"></span>
+              <span class="filament-name">I</span>
+            </li>
+            <li class="filament" data-level="2" aria-label="Filament II inactive">
+              <span class="filament-glass"></span>
+              <span class="filament-name">II</span>
+            </li>
+            <li class="filament" data-level="3" aria-label="Filament III inactive">
+              <span class="filament-glass"></span>
+              <span class="filament-name">III</span>
+            </li>
+            <li class="filament" data-level="4" aria-label="Filament IV inactive">
+              <span class="filament-glass"></span>
+              <span class="filament-name">IV</span>
+            </li>
+          </ol>
+
+          <div class="pyrometer-actions">
+            <button
+              class="instrument-button power-button"
+              id="pyrometer-power"
+              type="button"
+              aria-pressed="true"
+            >
+              POWER <span id="pyrometer-power-state">ON</span>
+            </button>
+            <button class="instrument-button scan-button" id="pyrometer-scan" type="button">
+              <span aria-hidden="true">⌕</span> SCAN
+            </button>
+          </div>
+          <p class="pyrometer-status" id="pyrometer-status" role="status">READY · PRESS SCAN</p>
+        </aside>
       </section>
 
       <footer class="game-footer">
