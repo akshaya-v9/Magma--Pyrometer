@@ -21,6 +21,8 @@ const fullCircle = Math.PI * 2;
 const playerRadius = 11;
 const gate = { x: 780, y: 384, open: false };
 const testVent = { x: 258, y: 386, groundY: 394, radius: 24, inspected: false };
+const levelTwo = { moved: false, scanned: false };
+let currentLevel = 1;
 const tutorial = {
   moved: false,
   scanned: false,
@@ -46,6 +48,13 @@ const player = {
 };
 const objectiveLabel = document.querySelector("#objective-text");
 const testVentState = document.querySelector("#test-vent-state");
+const ventStatusLabel = document.querySelector("#vent-status-label");
+const locationName = document.querySelector("#location-name");
+const stage = document.querySelector(".game-stage");
+const chapterKicker = document.querySelector("#chapter-kicker");
+const chapterName = document.querySelector("#chapter-name");
+const levelNumber = document.querySelector("#level-number");
+const instrumentKicker = document.querySelector("#instrument-kicker");
 const interactionPrompt = document.querySelector("#interaction-prompt");
 const interactionLabel = document.querySelector("#interaction-label");
 const gameMessage = document.querySelector("#game-message");
@@ -237,13 +246,15 @@ function update(deltaTime) {
   player.moving = player.x !== previousX || player.y !== previousY;
   if (player.moving) {
     player.walkTime += deltaTime * 10;
-    tutorial.moved = true;
+    if (currentLevel === 1) tutorial.moved = true;
+    else levelTwo.moved = true;
   }
   updateInteractionTarget();
   updateKiln(deltaTime);
   updateBasaltVents(deltaTime);
   updateTutorial();
   updateThermalChallenge(deltaTime);
+  updateLevelOneWin();
 }
 
 function isPositionBlocked(x, y) {
@@ -263,21 +274,46 @@ function isPositionBlocked(x, y) {
 
 function updateInteractionTarget() {
   const ventDistance = Math.hypot(player.x - testVent.x, player.y - testVent.y);
-  currentInteraction =
-    !testVent.inspected && ventDistance <= 64
-      ? { kind: "vent", object: testVent, label: "Inspect the test vent" }
-      : null;
+  const gateDistance = Math.hypot(player.x - gate.x, player.y - gate.y);
+
+  if (currentLevel === 1 && gateDistance <= 64) {
+    currentInteraction = gate.open
+      ? { kind: "exit", label: "Enter Level 2" }
+      : { kind: "locked-gate", label: "Exit sealed — calibration required" };
+  } else if (!testVent.inspected && ventDistance <= 64) {
+    currentInteraction = {
+      kind: "vent",
+      object: testVent,
+      label: currentLevel === 1 ? "Inspect the test vent" : "Inspect Fault Vent 02",
+    };
+  } else {
+    currentInteraction = null;
+  }
 
   interactionPrompt.hidden = !currentInteraction;
-  if (currentInteraction) interactionLabel.textContent = currentInteraction.label;
+  interactionLabel.textContent = currentInteraction ? currentInteraction.label : "";
 }
 
 function interactWithObject() {
   if (!currentInteraction) return;
 
+  if (currentInteraction.kind === "exit") {
+    transitionToLevelTwo();
+    return;
+  }
+
+  if (currentInteraction.kind === "locked-gate") {
+    showGameMessage("Exit sealed. Complete the vent scan, filament puzzles, and thermal challenges.");
+    return;
+  }
+
   if (currentInteraction.kind === "vent") {
     testVent.inspected = true;
-    showGameMessage("Test vent ready. Open the pyrometer and scan the marked vent.");
+    showGameMessage(
+      currentLevel === 1
+        ? "Test vent ready. Open the pyrometer and scan the marked vent."
+        : "Fault Vent 02 is in range. Scan it with the pyrometer.",
+    );
   }
 
   updateInteractionTarget();
@@ -285,6 +321,11 @@ function interactWithObject() {
 }
 
 function updateTutorial() {
+  if (currentLevel !== 1) {
+    updateLevelTwoObjective();
+    return;
+  }
+
   tutorial.heatReduced = kiln.heat <= 30;
 
   if (
@@ -297,14 +338,12 @@ function updateTutorial() {
     !kiln.safetyTrip
   ) {
     tutorial.complete = true;
-    gate.open = true;
-    showGameMessage("Level 1 complete — the test chamber is calibrated.");
+    showGameMessage("Test chamber calibrated. Complete the filament and thermal trials.");
   }
 
-  if (tutorial.complete) {
-    objectiveLabel.textContent = "Level 1 complete — chamber calibrated";
-    testVentState.textContent = "CALIBRATED";
-  } else if (!tutorial.moved) {
+  if (tutorial.complete) return;
+
+  if (!tutorial.moved) {
     objectiveLabel.textContent = "Move to the marked test vent";
     testVentState.textContent = "READY";
   } else if (!testVent.inspected) {
@@ -329,6 +368,90 @@ function updateTutorial() {
     objectiveLabel.textContent = "Core stable — calibration ready";
     testVentState.textContent = "STABLE";
   }
+}
+
+function updateLevelOneWin() {
+  if (currentLevel !== 1) return;
+
+  const thermalChallengesComplete = thermalChallengeIndex >= thermalChallengeSteps.length;
+  if (tutorial.complete && alignmentComplete && thermalChallengesComplete && !gate.open) {
+    gate.open = true;
+    showGameMessage("LEVEL 1 CLEAR — the exit to Level 2 is open.");
+  }
+
+  if (!tutorial.complete) return;
+
+  if (!alignmentComplete) {
+    objectiveLabel.textContent = "Align all 3 filament puzzles";
+    testVentState.textContent = "CALIBRATED";
+  } else if (!thermalChallengesComplete) {
+    objectiveLabel.textContent =
+      `Complete temperature challenge ${thermalChallengeIndex + 1} of ${thermalChallengeSteps.length}`;
+    testVentState.textContent = "CALIBRATED";
+  } else if (gate.open) {
+    objectiveLabel.textContent = "Level 1 clear — reach the open gate and press E";
+    testVentState.textContent = "EXIT OPEN";
+    newColorTargetButton.disabled = true;
+  }
+}
+
+function updateLevelTwoObjective() {
+  if (!levelTwo.moved) {
+    objectiveLabel.textContent = "Move toward Fault Vent 02";
+    testVentState.textContent = "UNMAPPED";
+  } else if (!testVent.inspected) {
+    objectiveLabel.textContent = "Inspect Fault Vent 02";
+    testVentState.textContent = "UNMAPPED";
+  } else if (!levelTwo.scanned) {
+    objectiveLabel.textContent = "Scan Fault Vent 02 with the pyrometer";
+    testVentState.textContent = "READY TO SCAN";
+  } else {
+    objectiveLabel.textContent = "Fault Vent 02 mapped — explore the chamber";
+    testVentState.textContent = "MAPPED";
+  }
+}
+
+function transitionToLevelTwo() {
+  currentLevel = 2;
+  gate.open = false;
+  player.x = 170;
+  player.y = 340;
+  player.facing = 0;
+  player.spotlightAngle = 0;
+  testVent.x = 700;
+  testVent.inspected = false;
+  levelTwo.moved = false;
+  levelTwo.scanned = false;
+  basaltVents.forEach((vent) => {
+    vent.x = testVent.x;
+    vent.groundY = testVent.groundY;
+    vent.nextBurst = ventClock + 1.5;
+    vent.pulse = 0;
+  });
+  ventParticles.length = 0;
+  ventCrust.length = 0;
+
+  chapterKicker.textContent = "LEVEL 2 · DESCENT";
+  chapterName.textContent = "The faultline chamber";
+  levelNumber.textContent = "02";
+  newColorTargetButton.disabled = true;
+  stage.setAttribute("aria-label", "Level 2 faultline chamber");
+  canvas.setAttribute(
+    "aria-label",
+    "A hooded explorer entering a volcanic faultline chamber. Move with WASD or the arrow keys.",
+  );
+  locationName.textContent = "Faultline chamber";
+  ventStatusLabel.textContent = "FAULT VENT 02";
+  instrumentKicker.textContent = "LEVEL 2 · INSTRUMENT 02";
+  document.title = "Level 2 · The Faultline Chamber";
+  pyrometerReading.textContent = "---";
+  pyrometerStatus.textContent = "READY · SCAN VENT 02";
+  pyrometerPanel.scrollTop = 0;
+  interactionPrompt.hidden = true;
+  if (!pyrometerPanel.hidden) setPyrometerOpen(false);
+  updateInteractionTarget();
+  updateLevelTwoObjective();
+  showGameMessage("Level 2 — locate and scan Fault Vent 02.");
 }
 
 function showGameMessage(message) {
@@ -357,11 +480,13 @@ function togglePyrometerPower() {
   pyrometerPowerState.textContent = pyrometerPowered ? "ON" : "OFF";
   pyrometerPower.setAttribute("aria-pressed", String(pyrometerPowered));
   pyrometerScan.disabled = !pyrometerPowered;
-  newColorTargetButton.disabled = !pyrometerPowered;
+  newColorTargetButton.disabled = !pyrometerPowered || currentLevel !== 1 || gate.open;
   kilnHeatSlider.disabled = !pyrometerPowered;
   kilnVentButton.disabled = !pyrometerPowered || kiln.safetyTrip;
   pyrometerReading.textContent = "---";
-  pyrometerStatus.textContent = pyrometerPowered ? "READY · PRESS SCAN" : "INSTRUMENT POWERED DOWN";
+  pyrometerStatus.textContent = pyrometerPowered
+    ? currentLevel === 1 ? "READY · PRESS SCAN" : "READY · SCAN VENT 02"
+    : "INSTRUMENT POWERED DOWN";
   filamentIndicators.forEach((filament) => {
     filament.dataset.lit = "false";
   });
@@ -534,7 +659,7 @@ function cycleFilamentColor(index) {
 }
 
 function handleAlignmentPuzzleAction() {
-  if (!pyrometerPowered) return;
+  if (!pyrometerPowered || currentLevel !== 1 || gate.open) return;
 
   if (alignmentComplete) {
     currentPuzzleIndex = 0;
@@ -552,6 +677,7 @@ function handleAlignmentPuzzleAction() {
   }
 
   renderColorMatch();
+  updateLevelOneWin();
 }
 
 function resetAlignmentPuzzle() {
@@ -636,17 +762,23 @@ function scanBasaltCrust() {
   if (!pyrometerPowered) return;
 
   const ventDistance = Math.hypot(player.x - testVent.x, player.y - testVent.y);
-  if (!tutorial.moved || !testVent.inspected || ventDistance > 180) {
-    pyrometerStatus.textContent = !tutorial.moved
-      ? "MOVE TO THE MARKED TEST VENT"
+  const playerHasReachedVent = currentLevel === 1 ? tutorial.moved : levelTwo.moved;
+  if (!playerHasReachedVent || !testVent.inspected || ventDistance > 180) {
+    pyrometerStatus.textContent = !playerHasReachedVent
+      ? currentLevel === 1 ? "MOVE TO THE MARKED TEST VENT" : "MOVE TO FAULT VENT 02"
       : !testVent.inspected
         ? "INSPECT VENT WITH E BEFORE SCANNING"
-        : "MOVE CLOSER TO THE TEST VENT";
+        : currentLevel === 1 ? "MOVE CLOSER TO THE TEST VENT" : "MOVE CLOSER TO VENT 02";
     return;
   }
 
   const heatSources = [
-    { x: testVent.x, y: testVent.y, temperature: 980, radius: 170 },
+    {
+      x: testVent.x,
+      y: testVent.y,
+      temperature: currentLevel === 1 ? 980 : 1080,
+      radius: 170,
+    },
   ];
 
   const ambientTemperature = 310;
@@ -660,7 +792,8 @@ function scanBasaltCrust() {
   const roundedTemperature = Math.round(measuredTemperature / 5) * 5;
 
   pyrometerReading.textContent = String(roundedTemperature);
-  tutorial.scanned = true;
+  if (currentLevel === 1) tutorial.scanned = true;
+  else levelTwo.scanned = true;
   pyrometerStatus.textContent = roundedTemperature >= 1000
     ? "DANGER · EXTREME CRUST HEAT"
     : roundedTemperature >= 700
@@ -682,9 +815,10 @@ function drawCave(time) {
   context.fillStyle = sky;
   context.fillRect(0, 0, canvas.width, canvas.height);
 
-  const farGlow = context.createRadialGradient(715, 350, 8, 715, 350, 380);
-  farGlow.addColorStop(0, "rgba(227, 94, 37, 0.42)");
-  farGlow.addColorStop(0.42, "rgba(147, 54, 29, 0.18)");
+  const glowX = currentLevel === 1 ? 715 : 700;
+  const farGlow = context.createRadialGradient(glowX, 350, 8, glowX, 350, 380);
+  farGlow.addColorStop(0, currentLevel === 1 ? "rgba(227, 94, 37, 0.42)" : "rgba(166, 82, 214, 0.38)");
+  farGlow.addColorStop(0.42, currentLevel === 1 ? "rgba(147, 54, 29, 0.18)" : "rgba(91, 47, 126, 0.2)");
   farGlow.addColorStop(1, "rgba(30, 18, 17, 0)");
   context.fillStyle = farGlow;
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -703,6 +837,10 @@ function drawCave(time) {
   drawPathFissures(time);
   drawBasaltVents(time);
   drawCaveProps();
+  if (currentLevel === 2) {
+    context.fillStyle = "rgba(46, 26, 70, 0.16)";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
   drawSparks(time);
   drawPlayer(time);
   drawAtmosphere(time);
@@ -763,7 +901,7 @@ function drawContainmentFixtures(time) {
   context.strokeRect(670, 274, 70, 38);
   context.fillStyle = "#d2a176";
   context.font = "8px monospace";
-  context.fillText("VENT 01", 676, 287);
+  context.fillText(currentLevel === 1 ? "VENT 01" : "FAULT VENT 02", 671, 287);
   context.fillStyle = kiln.temperature >= 700 ? "#ef8060" : "#b9d19a";
   context.font = "10px monospace";
   context.fillText(`${Math.round(kiln.temperature)} C`, 676, 303);
@@ -787,7 +925,11 @@ function drawContainmentFloorMarkings() {
 
   context.fillStyle = "rgba(197, 138, 82, 0.42)";
   context.font = "8px monospace";
-  context.fillText("TEST ZONE 01", testVent.x - 39, testVent.groundY + 27);
+  context.fillText(
+    currentLevel === 1 ? "TEST ZONE 01" : "FAULT ZONE 02",
+    testVent.x - 39,
+    testVent.groundY + 27,
+  );
   context.restore();
 }
 

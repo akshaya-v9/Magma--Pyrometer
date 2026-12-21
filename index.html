@@ -19,8 +19,8 @@
           </span>
         </a>
         <div class="chapter-label">
-          <span class="chapter-kicker">LEVEL 1 · TRAINING</span>
-          <span class="chapter-name">The containment room</span>
+          <span class="chapter-kicker" id="chapter-kicker">LEVEL 1 · TRAINING</span>
+          <span class="chapter-name" id="chapter-name">The containment room</span>
         </div>
         <button
           class="pyrometer-toggle"
@@ -35,7 +35,7 @@
         </button>
         <div class="depth-indicator">
           <span class="depth-icon" aria-hidden="true">⌄</span>
-          <span><span class="depth-caption">LEVEL</span><strong>01</strong></span>
+          <span><span class="depth-caption">LEVEL</span><strong id="level-number">01</strong></span>
         </div>
       </header>
 
@@ -72,12 +72,12 @@
             <span class="location-line"></span>
             <span>
               <span class="hud-label">YOU ARE IN</span>
-              <strong>Controlled volcanic room</strong>
+              <strong id="location-name">Controlled volcanic room</strong>
             </span>
           </div>
           <div class="vent-status-card">
             <span class="vent-status-icon" aria-hidden="true">◉</span>
-            <span class="hud-label">TEST VENT</span>
+            <span class="hud-label" id="vent-status-label">TEST VENT</span>
             <strong id="test-vent-state" aria-live="polite">STABLE</strong>
           </div>
         </div>
@@ -98,7 +98,7 @@
           <header class="pyrometer-panel-header">
             <span class="pyrometer-emblem" aria-hidden="true">◈</span>
             <span class="pyrometer-heading">
-              <span class="instrument-kicker">LEVEL 1 · INSTRUMENT 01</span>
+              <span class="instrument-kicker" id="instrument-kicker">LEVEL 1 · INSTRUMENT 01</span>
               <strong>BASALT CRUST<br />PYROMETER</strong>
             </span>
             <button class="panel-close" id="pyrometer-close" type="button" aria-label="Close pyrometer">×</button>
