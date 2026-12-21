@@ -188,9 +188,9 @@ const kiln = {
   safetyTrip: false,
 };
 
-const sparks = Array.from({ length: 34 }, (_, index) => ({
+const sparks = Array.from({ length: 56 }, (_, index) => ({
   x: (index * 173 + 47) % canvas.width,
-  y: (index * 97 + 61) % 440,
+  y: (index * 97 + 61) % 510,
   size: 1 + (index % 3) * 0.55,
   phase: index * 1.7,
 }));
@@ -1194,7 +1194,6 @@ function drawCave(time) {
     context.fillRect(0, 0, canvas.width, canvas.height);
     drawLevelTwoKilnTargets(time);
   }
-  drawSparks(time);
   drawPlayer(time);
   drawAtmosphere(time);
 }
@@ -1733,7 +1732,7 @@ function drawLavaFissures(time) {
 }
 
 function drawLava(time) {
-  const surface = 457 + Math.sin(time / 650) * 3;
+  const surface = 457 + Math.sin(time / 650) * 3 + Math.sin(time / 230) * 1.2;
   const lava = context.createLinearGradient(0, surface - 30, 0, canvas.height);
   lava.addColorStop(0, "#e65c2d");
   lava.addColorStop(0.16, "#9d321d");
@@ -1742,7 +1741,10 @@ function drawLava(time) {
   context.beginPath();
   context.moveTo(0, surface);
   for (let x = 0; x <= canvas.width; x += 40) {
-    const y = surface + Math.sin(x * 0.025 + time / 560) * 5 + Math.sin(x * 0.061) * 2;
+    const y =
+      surface +
+      Math.sin(x * 0.025 + time / 480) * 6 +
+      Math.sin(x * 0.061 - time / 760) * 2.5;
     context.lineTo(x, y);
   }
   context.lineTo(canvas.width, canvas.height);
@@ -1769,6 +1771,48 @@ function drawLava(time) {
   glow.addColorStop(1, "rgba(255, 104, 42, 0)");
   context.fillStyle = glow;
   context.fillRect(0, surface - 160, canvas.width, 260);
+
+  context.save();
+  context.globalCompositeOperation = "screen";
+  context.lineCap = "round";
+  for (let index = 0; index < 5; index += 1) {
+    const travel = (time * 0.028 + index * 207) % (canvas.width + 150) - 75;
+    const y = surface + 19 + (index % 3) * 25 + Math.sin(time / 520 + index) * 4;
+    const shimmer = 0.14 + (Math.sin(time / 270 + index * 1.8) + 1) * 0.08;
+    context.beginPath();
+    context.moveTo(travel - 42, y);
+    context.bezierCurveTo(
+      travel - 12,
+      y - 5,
+      travel + 16,
+      y + 5,
+      travel + 48,
+      y - 1,
+    );
+    context.strokeStyle = `rgba(255, ${133 + (index % 3) * 18}, 57, ${shimmer})`;
+    context.lineWidth = 1.5 + (index % 2);
+    context.shadowColor = "rgba(255, 113, 42, 0.72)";
+    context.shadowBlur = 8;
+    context.stroke();
+  }
+
+  for (let index = 0; index < 5; index += 1) {
+    const phase = (time / 1250 + index * 0.23) % 1;
+    const x = (index * 193 + Math.sin(time / 570 + index) * 24) % canvas.width;
+    const baseY = surface + 32 + (index % 3) * 24;
+    const y = baseY - phase * 22;
+    const bubble = Math.sin(phase * Math.PI);
+    if (bubble < 0.12) continue;
+
+    context.beginPath();
+    context.ellipse(x, y, 2 + bubble * 2, 1.5 + bubble * 1.5, 0, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(255, 192, 106, ${bubble * 0.42})`;
+    context.lineWidth = 1;
+    context.shadowColor = "rgba(255, 126, 46, 0.8)";
+    context.shadowBlur = 7;
+    context.stroke();
+  }
+  context.restore();
 }
 
 function drawLavaIslands() {
@@ -2216,14 +2260,30 @@ function drawAbandonedMineCart() {
 }
 
 function drawSparks(time) {
+  context.save();
+  context.globalCompositeOperation = "screen";
   sparks.forEach((spark) => {
     const drift = (time / 35 + spark.phase * 9) % 42;
     const alpha = 0.25 + (Math.sin(time / 280 + spark.phase) + 1) * 0.28;
+    const x = spark.x + Math.sin(time / 900 + spark.phase) * 7;
+    const y = spark.y - drift;
+    context.shadowColor = `rgba(255, 127, 54, ${alpha})`;
+    context.shadowBlur = 4 + spark.size * 2;
     context.fillStyle = `rgba(255, ${139 + (spark.phase % 70)}, 72, ${alpha})`;
     context.beginPath();
-    context.arc(spark.x + Math.sin(time / 900 + spark.phase) * 7, spark.y - drift, spark.size, 0, Math.PI * 2);
+    context.arc(x, y, spark.size, 0, Math.PI * 2);
     context.fill();
+
+    if (spark.size > 1.5) {
+      context.beginPath();
+      context.moveTo(x, y + spark.size);
+      context.lineTo(x - Math.sin(time / 420 + spark.phase) * 2, y + spark.size + 4);
+      context.strokeStyle = `rgba(255, 151, 77, ${alpha * 0.42})`;
+      context.lineWidth = 1;
+      context.stroke();
+    }
   });
+  context.restore();
 }
 
 function drawPlayer(time) {
@@ -2417,9 +2477,79 @@ function drawAtmosphere(time) {
   drawFog(time);
   drawLightBounce(time);
   drawDarkness(time);
+  drawLavaAfterglow(time);
+  drawVolcanicSmoke(time);
+  drawSparks(time);
   if (currentLevel === 2) drawRotatingSpotlight();
   drawVignette(time);
   drawGrain(time);
+}
+
+function drawLavaAfterglow(time) {
+  const surface = 457 + Math.sin(time / 650) * 3 + Math.sin(time / 230) * 1.2;
+  const pulse = 0.82 + Math.sin(time / 310) * 0.12;
+
+  context.save();
+  context.globalCompositeOperation = "screen";
+  const glow = context.createLinearGradient(0, surface - 12, 0, surface + 94);
+  glow.addColorStop(0, `rgba(255, 103, 39, ${0.16 * pulse})`);
+  glow.addColorStop(0.35, `rgba(213, 67, 33, ${0.09 * pulse})`);
+  glow.addColorStop(1, "rgba(100, 34, 24, 0)");
+  context.fillStyle = glow;
+  context.fillRect(0, surface - 12, canvas.width, 106);
+
+  context.lineCap = "round";
+  for (let index = 0; index < 4; index += 1) {
+    const x = (time * 0.035 + index * 257) % (canvas.width + 140) - 70;
+    const y = surface + 15 + (index % 3) * 26 + Math.sin(time / 400 + index) * 4;
+    context.beginPath();
+    context.moveTo(x - 30, y);
+    context.quadraticCurveTo(x, y - 4, x + 36, y + 1);
+    context.strokeStyle = `rgba(255, 145, 66, ${0.18 * pulse})`;
+    context.lineWidth = 2;
+    context.shadowColor = "rgba(255, 96, 38, 0.72)";
+    context.shadowBlur = 9;
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawVolcanicSmoke(time) {
+  const sources = currentLevel === 2
+    ? [
+        [testVent.x, testVent.groundY],
+        [360, 354],
+        [620, 390],
+        [810, 390],
+      ]
+    : [
+        [testVent.x, testVent.groundY],
+        [520, 455],
+        [770, 455],
+      ];
+
+  context.save();
+  sources.forEach(([sourceX, sourceY], sourceIndex) => {
+    for (let index = 0; index < 5; index += 1) {
+      const age = (time / 5200 + index * 0.21 + sourceIndex * 0.17) % 1;
+      const x =
+        sourceX +
+        Math.sin(time / 720 + sourceIndex * 2.4 + index) * 12 +
+        Math.sin(age * 7 + sourceIndex) * 5;
+      const y = sourceY - age * (92 + (sourceIndex % 2) * 18);
+      const radius = 8 + age * 20 + (index % 2) * 2;
+      const opacity = (1 - age) * (0.1 + (index % 3) * 0.012);
+      const smoke = context.createRadialGradient(x, y, 1, x, y, radius);
+      smoke.addColorStop(0, `rgba(106, 101, 101, ${opacity})`);
+      smoke.addColorStop(0.58, `rgba(78, 75, 79, ${opacity * 0.48})`);
+      smoke.addColorStop(1, "rgba(49, 47, 51, 0)");
+      context.fillStyle = smoke;
+      context.beginPath();
+      context.ellipse(x, y, radius, radius * 0.68, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+  });
+  context.restore();
 }
 
 function drawRotatingSpotlight() {
