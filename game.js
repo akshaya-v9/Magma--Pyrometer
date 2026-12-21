@@ -29,6 +29,7 @@ const testVent = { x: 258, y: 386, groundY: 394, radius: 24, inspected: false };
 const levelTwo = { moved: false, scanned: false, complete: false };
 let currentLevel = 1;
 let gameFailed = false;
+let gameWon = false;
 const kilnTargets = [
   {
     id: "a",
@@ -111,6 +112,13 @@ const gameMessage = document.querySelector("#game-message");
 const gameFailureOverlay = document.querySelector("#game-failure-overlay");
 const failureReason = document.querySelector("#failure-reason");
 const retryLevelButton = document.querySelector("#retry-level");
+const restartRunFromFailureButton = document.querySelector("#restart-run-from-failure");
+const gameWinOverlay = document.querySelector("#game-win-overlay");
+const replayLevelButton = document.querySelector("#replay-level");
+const restartRunFromWinButton = document.querySelector("#restart-run-from-win");
+const restartRunButton = document.querySelector("#restart-run");
+const playerStatusCard = document.querySelector("#player-status-card");
+const playerStatusLabel = document.querySelector("#player-status");
 const soundToggle = document.querySelector("#sound-toggle");
 const soundToggleLabel = document.querySelector("#sound-toggle-label");
 const pyrometerToggle = document.querySelector("#pyrometer-toggle");
@@ -230,8 +238,27 @@ window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (gameFailed) {
     if (key === "tab") {
-      event.preventDefault();
-      retryLevelButton.focus({ preventScroll: true });
+      const activeDialogButton = document.activeElement;
+      if (event.shiftKey && activeDialogButton === retryLevelButton) {
+        event.preventDefault();
+        restartRunFromFailureButton.focus({ preventScroll: true });
+      } else if (!event.shiftKey && activeDialogButton === restartRunFromFailureButton) {
+        event.preventDefault();
+        retryLevelButton.focus({ preventScroll: true });
+      }
+    }
+    return;
+  }
+  if (gameWon) {
+    if (key === "tab") {
+      const activeDialogButton = document.activeElement;
+      if (event.shiftKey && activeDialogButton === replayLevelButton) {
+        event.preventDefault();
+        restartRunFromWinButton.focus({ preventScroll: true });
+      } else if (!event.shiftKey && activeDialogButton === restartRunFromWinButton) {
+        event.preventDefault();
+        replayLevelButton.focus({ preventScroll: true });
+      }
     }
     return;
   }
@@ -271,6 +298,10 @@ window.addEventListener("blur", () => {
 
 soundToggle.addEventListener("click", toggleSound);
 retryLevelButton.addEventListener("click", retryCurrentLevel);
+restartRunFromFailureButton.addEventListener("click", restartRun);
+replayLevelButton.addEventListener("click", replayCurrentLevel);
+restartRunFromWinButton.addEventListener("click", restartRun);
+restartRunButton.addEventListener("click", restartRun);
 pyrometerToggle.addEventListener("click", togglePyrometer);
 pyrometerClose.addEventListener("click", () => setPyrometerOpen(false));
 pyrometerPower.addEventListener("click", togglePyrometerPower);
@@ -302,9 +333,10 @@ renderColorMatch();
 renderKiln();
 renderThermalChallenge();
 renderLevelTwoKilns();
+renderPlayerStatus();
 
 function update(deltaTime) {
-  if (gameFailed) return;
+  if (gameFailed || gameWon) return;
 
   let dx = 0;
   let dy = 0;
@@ -353,11 +385,12 @@ function update(deltaTime) {
   updateRotatingSpotlight(deltaTime);
   updateInteractionTarget();
   updateKiln(deltaTime);
-  if (gameFailed) return;
+  if (gameFailed || gameWon) return;
   updateBasaltVents(deltaTime);
   updateTutorial();
   updateThermalChallenge(deltaTime);
   updateLevelOneWin();
+  renderPlayerStatus();
 }
 
 function updateRotatingSpotlight(deltaTime) {
@@ -547,7 +580,10 @@ function updateLevelOneWin() {
 }
 
 function updateLevelTwoObjective() {
-  if (!levelTwo.moved) {
+  if (levelTwo.complete) {
+    objectiveLabel.textContent = "Level 2 complete — both kiln targets stable";
+    testVentState.textContent = "DUAL TARGETS STABLE";
+  } else if (!levelTwo.moved) {
     objectiveLabel.textContent = "Move toward Fault Vent 02";
     testVentState.textContent = "UNMAPPED";
   } else if (!testVent.inspected) {
@@ -574,9 +610,6 @@ function updateLevelTwoObjective() {
   } else if (!kilnTargets[1].stabilized) {
     objectiveLabel.textContent = "Stabilize Kiln B at 660–680°C";
     testVentState.textContent = "KILN B ACTIVE";
-  } else if (levelTwo.complete) {
-    objectiveLabel.textContent = "Level 2 complete — both kiln targets stable";
-    testVentState.textContent = "DUAL TARGETS STABLE";
   } else {
     objectiveLabel.textContent = "Hold both kiln targets in range";
     testVentState.textContent = "REGULATING";
@@ -585,6 +618,10 @@ function updateLevelTwoObjective() {
 
 function transitionToLevelTwo() {
   playSoundEffect("transition");
+  gameFailed = false;
+  gameWon = false;
+  gameFailureOverlay.hidden = true;
+  gameWinOverlay.hidden = true;
   currentLevel = 2;
   gate.open = false;
   player.x = 170;
@@ -649,6 +686,7 @@ function transitionToLevelTwo() {
   renderLevelTwoKilns();
   updateInteractionTarget();
   updateLevelTwoObjective();
+  renderPlayerStatus();
   showGameMessage("Level 2 — locate and scan Fault Vent 02.");
 }
 
@@ -665,17 +703,37 @@ function triggerGameFailure(reason) {
   if (gameFailed) return;
 
   gameFailed = true;
+  gameWon = false;
   keys.clear();
   player.moving = false;
   currentInteraction = null;
   interactionPrompt.hidden = true;
   gameMessage.hidden = true;
   window.clearTimeout(messageTimeout);
+  gameWinOverlay.hidden = true;
   failureReason.textContent = reason;
   retryLevelButton.textContent = `RETRY LEVEL ${String(currentLevel).padStart(2, "0")}`;
   gameFailureOverlay.hidden = false;
   playSoundEffect("failure");
+  renderPlayerStatus();
   retryLevelButton.focus({ preventScroll: true });
+}
+
+function triggerGameWin() {
+  if (gameWon || gameFailed) return;
+
+  gameWon = true;
+  keys.clear();
+  player.moving = false;
+  currentInteraction = null;
+  interactionPrompt.hidden = true;
+  gameMessage.hidden = true;
+  window.clearTimeout(messageTimeout);
+  gameFailureOverlay.hidden = true;
+  gameWinOverlay.hidden = false;
+  renderPlayerStatus();
+  playSoundEffect("clear");
+  replayLevelButton.focus({ preventScroll: true });
 }
 
 function retryCurrentLevel() {
@@ -692,6 +750,48 @@ function retryCurrentLevel() {
   } else {
     window.location.reload();
   }
+}
+
+function replayCurrentLevel() {
+  if (!gameWon) return;
+
+  gameWon = false;
+  gameWinOverlay.hidden = true;
+  transitionToLevelTwo();
+  pyrometerToggle.focus({ preventScroll: true });
+}
+
+function restartRun() {
+  window.location.reload();
+}
+
+function renderPlayerStatus() {
+  const thermalHazard = currentLevel === 1
+    ? kiln.safetyTrip || kiln.integrity <= 25
+    : kilnTargets.some((target) => target.safetyTrip || target.integrity <= 25);
+  const status = gameFailed
+    ? "FAILED"
+    : gameWon
+      ? "SAFE"
+      : thermalHazard
+        ? "DANGER"
+        : currentLevel === 1 && gate.open
+          ? "READY"
+          : player.moving
+            ? "MOVING"
+            : currentInteraction
+              ? "NEARBY"
+              : "ACTIVE";
+  const state = gameFailed || thermalHazard
+    ? "warning"
+    : gameWon || (currentLevel === 1 && gate.open)
+      ? "clear"
+      : player.moving
+        ? "moving"
+        : "active";
+
+  if (playerStatusLabel.textContent !== status) playerStatusLabel.textContent = status;
+  if (playerStatusCard.dataset.state !== state) playerStatusCard.dataset.state = state;
 }
 
 function toggleSound() {
@@ -1125,8 +1225,8 @@ function updateLevelTwoKilns(deltaTime) {
     kilnTargets.every((target) => target.inspected && target.scanned && target.stabilized);
   if (bothTargetsStable && !levelTwo.complete) {
     levelTwo.complete = true;
-    showGameMessage("LEVEL 2 CLEAR — both kiln targets are stable.");
-    playSoundEffect("clear");
+    updateLevelTwoObjective();
+    triggerGameWin();
   } else if (!bothTargetsStable) {
     levelTwo.complete = false;
   }

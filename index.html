@@ -57,13 +57,17 @@
               <strong id="objective-text">Move to the marked test vent</strong>
             </span>
           </div>
-          <div class="lantern-card" aria-label="Lantern charge: 72 percent">
+          <div class="lantern-card player-status-card" id="player-status-card" data-state="active">
+            <div class="player-status-heading">
+              <span class="hud-label">EXPLORER STATUS</span>
+              <strong id="player-status" aria-live="polite">ACTIVE</strong>
+            </div>
             <div class="lantern-heading">
               <span class="lantern-icon" aria-hidden="true">♨</span>
               <span class="hud-label">LANTERN</span>
               <strong>72%</strong>
             </div>
-            <div class="charge-track"><span></span></div>
+            <div class="charge-track" aria-label="Lantern charge: 72 percent"><span></span></div>
           </div>
         </div>
 
@@ -101,7 +105,30 @@
             <span class="failure-kicker">THERMAL SYSTEM FAILURE</span>
             <h2 id="failure-title">FRAGILE CORE LOST</h2>
             <p id="failure-reason"></p>
-            <button class="retry-level-button" id="retry-level" type="button">RETRY LEVEL</button>
+            <div class="failure-actions">
+              <button class="retry-level-button" id="retry-level" type="button">RETRY LEVEL</button>
+              <button class="retry-level-button secondary" id="restart-run-from-failure" type="button">NEW DESCENT</button>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="game-win-overlay"
+          id="game-win-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="win-title"
+          aria-describedby="win-message"
+          hidden
+        >
+          <div class="game-win-card">
+            <span class="win-kicker">FAULTLINE STABILIZED</span>
+            <h2 id="win-title">DESCENT COMPLETE</h2>
+            <p id="win-message">Both kiln cores are stable. The chamber falls quiet.</p>
+            <div class="win-actions">
+              <button class="win-action-button" id="replay-level" type="button">REPLAY LEVEL 02</button>
+              <button class="win-action-button secondary" id="restart-run-from-win" type="button">NEW DESCENT</button>
+            </div>
           </div>
         </div>
 
@@ -341,16 +368,22 @@
           <span class="control-description">aim light</span>
         </div>
         <p class="footer-note"><span></span> Keep the core below 740°C</p>
-        <button
-          class="sound-status"
-          id="sound-toggle"
-          type="button"
-          aria-pressed="false"
-          title="Enable atmospheric audio"
-        >
-          <span aria-hidden="true">◖</span>
-          <span id="sound-toggle-label">SOUND OFF</span>
-        </button>
+        <div class="footer-actions">
+          <button class="restart-run-button" id="restart-run" type="button" aria-label="Restart the game from Level 1" title="Restart the full game">
+            <span aria-hidden="true">↻</span>
+            <span class="restart-run-label">RESTART RUN</span>
+          </button>
+          <button
+            class="sound-status"
+            id="sound-toggle"
+            type="button"
+            aria-pressed="false"
+            title="Enable atmospheric audio"
+          >
+            <span aria-hidden="true">◖</span>
+            <span id="sound-toggle-label">SOUND OFF</span>
+          </button>
+        </div>
       </footer>
     </main>
   </body>

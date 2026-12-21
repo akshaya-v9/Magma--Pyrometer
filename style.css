@@ -1082,6 +1082,88 @@ canvas {
   text-align: center;
 }
 
+.game-win-overlay {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgb(91 94 52 / 24%), transparent 62%),
+    rgb(5 6 7 / 82%);
+  backdrop-filter: blur(4px);
+}
+
+.game-win-card {
+  width: min(420px, 100%);
+  padding: 26px 24px;
+  border: 1px solid rgb(171 183 116 / 48%);
+  background: linear-gradient(145deg, rgb(26 29 22 / 97%), rgb(11 13 13 / 98%));
+  box-shadow: 0 0 44px rgb(150 165 92 / 15%), inset 0 0 24px rgb(141 157 91 / 8%);
+  text-align: center;
+}
+
+.win-kicker {
+  color: #aaba78;
+  font-family: "DM Mono", monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+}
+
+.game-win-card h2 {
+  margin: 10px 0 8px;
+  color: #e3e5d1;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: clamp(1.25rem, 4vw, 1.7rem);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.game-win-card p {
+  margin: 0 0 20px;
+  color: #b1b8a4;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.win-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.win-action-button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #87945b;
+  border-radius: 2px;
+  background: #2b3321;
+  color: #e2e8c9;
+  font-family: "DM Mono", monospace;
+  font-size: 0.61rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.win-action-button:hover {
+  border-color: #bac783;
+  background: #3a462b;
+}
+
+.win-action-button.secondary {
+  border-color: #655c49;
+  background: #211f1a;
+  color: #c6bda8;
+}
+
+.win-action-button:focus-visible {
+  outline: 2px solid #c9d58f;
+  outline-offset: 3px;
+}
+
 .failure-kicker {
   color: #da7765;
   font-family: "DM Mono", monospace;
@@ -1105,6 +1187,13 @@ canvas {
   line-height: 1.55;
 }
 
+.failure-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
 .retry-level-button {
   min-height: 38px;
   padding: 0 16px;
@@ -1119,9 +1208,20 @@ canvas {
   transition: background 160ms ease, border-color 160ms ease;
 }
 
+.retry-level-button.secondary {
+  border-color: #655c49;
+  background: #211f1a;
+  color: #c6bda8;
+}
+
 .retry-level-button:hover {
   border-color: #e28b6c;
   background: #512622;
+}
+
+.retry-level-button.secondary:hover {
+  border-color: #92856b;
+  background: #302d25;
 }
 
 .retry-level-button:focus-visible {
@@ -1178,6 +1278,39 @@ canvas {
   display: flex;
   align-items: center;
   gap: 7px;
+}
+
+.player-status-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.player-status-heading .hud-label {
+  font-size: 0.5rem;
+}
+
+.player-status-heading strong {
+  color: #b7cf9f;
+  font-family: "DM Mono", monospace;
+  font-size: 0.56rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.player-status-card[data-state="moving"] .player-status-heading strong {
+  color: #e6c286;
+}
+
+.player-status-card[data-state="warning"] .player-status-heading strong,
+.player-status-card[data-state="failed"] .player-status-heading strong {
+  color: #f17f6e;
+}
+
+.player-status-card[data-state="clear"] .player-status-heading strong {
+  color: #c9dca4;
 }
 
 .lantern-icon {
@@ -1334,6 +1467,41 @@ kbd {
   transition: color 160ms ease;
 }
 
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.restart-run-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #928278;
+  font-family: "DM Mono", monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.restart-run-button:hover {
+  color: #e6b287;
+}
+
+.restart-run-button:focus-visible {
+  outline: 1px solid #d88a5d;
+  outline-offset: 4px;
+}
+
+.restart-run-button > span:first-child {
+  color: #e18b57;
+  font-size: 0.9rem;
+}
+
 .sound-status:hover,
 .sound-status[aria-pressed="true"] {
   color: #edb07a;
@@ -1424,8 +1592,16 @@ kbd {
   }
 
   .lantern-card {
-    width: 112px;
+    width: 122px;
     padding: 8px;
+  }
+
+  .player-status-heading .hud-label {
+    font-size: 0.43rem;
+  }
+
+  .player-status-heading strong {
+    font-size: 0.48rem;
   }
 
   .lantern-heading {
@@ -1463,6 +1639,10 @@ kbd {
   .sound-status {
     font-size: 0.51rem;
   }
+
+  .footer-actions {
+    gap: 8px;
+  }
 }
 
 @media (max-width: 400px) {
@@ -1485,6 +1665,10 @@ kbd {
   }
 
   .vent-status-card .hud-label {
+    display: none;
+  }
+
+  .restart-run-label {
     display: none;
   }
 
