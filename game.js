@@ -12,6 +12,8 @@ const movementKeys = new Set([
   "arrowleft",
   "arrowright",
 ]);
+const spotlightKeys = new Set(["q", "r"]);
+const fullCircle = Math.PI * 2;
 const playerRadius = 11;
 const relics = [
   { x: 326, y: 390, scale: 0.8, collected: false },
@@ -31,6 +33,7 @@ const player = {
   y: 390,
   speed: 190,
   facing: 0,
+  spotlightAngle: 0,
   direction: 1,
   moving: false,
   walkTime: 0,
@@ -119,8 +122,8 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (!movementKeys.has(key)) return;
-  event.preventDefault();
+  if (!movementKeys.has(key) && !spotlightKeys.has(key)) return;
+  if (movementKeys.has(key) || spotlightKeys.has(key)) event.preventDefault();
   keys.add(key);
 });
 
@@ -161,6 +164,14 @@ function update(deltaTime) {
   if (dx !== 0 || dy !== 0) {
     player.facing = Math.atan2(dy, dx);
     if (dx !== 0) player.direction = Math.sign(dx);
+  }
+
+  const spotlightDirection = Number(keys.has("r")) - Number(keys.has("q"));
+  if (spotlightDirection !== 0) {
+    player.spotlightAngle =
+      (player.spotlightAngle + spotlightDirection * 2.4 * deltaTime + fullCircle) % fullCircle;
+  } else if (dx !== 0 || dy !== 0) {
+    player.spotlightAngle = player.facing;
   }
 
   const length = Math.hypot(dx, dy) || 1;
@@ -1132,8 +1143,8 @@ function drawSparks(time) {
 function drawPlayer(time) {
   const stride = player.moving ? Math.sin(player.walkTime) : 0;
   const bob = player.moving ? Math.abs(stride) * 1.7 : Math.sin(time / 520) * 0.55;
-  const lanternX = player.x + Math.cos(player.facing) * 17;
-  const lanternY = player.y - 28 + Math.sin(player.facing) * 8;
+  const lanternX = player.x + Math.cos(player.spotlightAngle) * 17;
+  const lanternY = player.y - 28 + Math.sin(player.spotlightAngle) * 8;
   const glow = context.createRadialGradient(lanternX, lanternY, 3, lanternX, lanternY, 132);
   glow.addColorStop(0, "rgba(255, 187, 105, 0.38)");
   glow.addColorStop(0.35, "rgba(222, 101, 48, 0.16)");
@@ -1361,11 +1372,19 @@ function drawDarkness(time) {
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.globalCompositeOperation = "destination-out";
 
-  eraseLight(player.x + Math.cos(player.facing) * 14, player.y - 20, 132 * flicker, 0.98);
+  eraseLight(
+    player.x + Math.cos(player.spotlightAngle) * 14,
+    player.y - 20 + Math.sin(player.spotlightAngle) * 8,
+    132 * flicker,
+    0.98,
+  );
 
   context.save();
-  context.translate(player.x + Math.cos(player.facing) * 11, player.y - 20 + Math.sin(player.facing) * 11);
-  context.rotate(player.facing);
+  context.translate(
+    player.x + Math.cos(player.spotlightAngle) * 11,
+    player.y - 20 + Math.sin(player.spotlightAngle) * 11,
+  );
+  context.rotate(player.spotlightAngle);
   context.beginPath();
   context.moveTo(0, -13);
   context.quadraticCurveTo(100, -58, 244, -72);
@@ -1415,8 +1434,11 @@ function drawLightBounce(time) {
   context.fillRect(player.x - 165, player.y - 180, 330, 330);
 
   context.save();
-  context.translate(player.x + Math.cos(player.facing) * 10, player.y - 20 + Math.sin(player.facing) * 10);
-  context.rotate(player.facing);
+  context.translate(
+    player.x + Math.cos(player.spotlightAngle) * 10,
+    player.y - 20 + Math.sin(player.spotlightAngle) * 10,
+  );
+  context.rotate(player.spotlightAngle);
   context.beginPath();
   context.moveTo(0, -13);
   context.quadraticCurveTo(100, -58, 244, -72);
